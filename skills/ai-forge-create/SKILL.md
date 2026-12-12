@@ -51,7 +51,7 @@ Do not proceed to Phase 2 until the user accepts the recap. Domain, artifact typ
 
 **MANDATORY — READ [`references/baseline-probe.md`](references/baseline-probe.md)** before drafting.
 
-Spawn 1–2 fresh subagents on representative tasks **without** the artifact and record verbatim what they get wrong. Phase 1 collects failure modes the author asserts; this collects the ones that occur.
+Spawn 1–2 fresh subagents on representative tasks **without** the artifact and record verbatim what they get wrong. No subagents on this host → run the probe task yourself before reading any draft, and mark the capture `⚠ baseline self-run`. Phase 1 collects failure modes the author asserts; this collects the ones that occur.
 
 If the baseline succeeds, say so and offer to stop — a clean baseline means the artifact may not need to exist. The capture feeds three places: description keywords, guidance form, and eval assertions. Skip only when the user declines after being told what the skip costs.
 
@@ -108,17 +108,19 @@ Before writing each line, ask: **"What failure mode does this prevent?"** If you
 | Agent .agent.md | 300 lines / ~2,700 words | No overflow — must be self-contained |
 | Instruction file | 150 lines | Keep lean — loads eagerly on glob match |
 
-Check with `wc -l` and `wc -w`.
+Check with `wc -l` and `wc -w`. A bloated body loads all at once on every invocation and drowns the agent in irrelevant content.
 
 **For Skills** — MANDATORY READ [`references/skills-taxonomy.md`](references/skills-taxonomy.md) for: directory structure, progressive disclosure, scripts guidelines, and skill frontmatter optional fields. Do NOT load this file for agents.
 
 **For Agents** — MANDATORY READ [`references/agents-taxonomy.md`](references/agents-taxonomy.md) for: per-platform file naming, folder structure, frontmatter schema, tool access, model IDs, invocation mechanics, and key constraints. Covers Claude Code, GitHub Copilot, OpenAI Codex, and Google Gemini. Do NOT load this file for skills.
 
+MANDATORY — run `node scripts/validate-metadata.cjs --name "<name>" --description "<desc>"` before Phase 4. Cross-check against [`references/skill-checklist.md`](references/skill-checklist.md). If any item fails, fix before submitting to `ai-forge-judge`. If the script **cannot run** (no `node`, missing script, usage error — both cases exit `1`, so read the error text), walk the checklist by hand and mark the result `⚠ metadata unvalidated`. Start from [`assets/SKILL.template.md`](assets/SKILL.template.md).
+
 ---
 
 ## Phase 4 — Self-Evaluate
 
-Invoke `ai-forge-judge` on the draft. Target: ≥B (80%+).
+Invoke `ai-forge-judge` on the draft. Target: ≥B (80%+). Run it even if the draft feels good — a draft that skips it carries U1 or U3 gaps its author cannot see.
 
 If judge returns zero improvements (grade A, empty list), skip ai-forge-apply and proceed to Phase 5: "Judge returned A with no improvements — proceeding to review offer."
 
@@ -152,12 +154,6 @@ Recommended for Process and Tool pattern artifacts, and any artifact whose outpu
 
 ---
 
-## Review Checklist (before finalizing)
-
-MANDATORY — run `node scripts/validate-metadata.cjs --name "<name>" --description "<desc>"` before Phase 4. Cross-check against [`references/skill-checklist.md`](references/skill-checklist.md). If any item fails, fix before submitting to `ai-forge-judge`. If the script **cannot run** (no `node`, missing script, usage error — both cases exit `1`, so read the error text), walk the checklist by hand and mark the result `⚠ metadata unvalidated`. Start from [`assets/SKILL.template.md`](assets/SKILL.template.md).
-
----
-
 ## NEVER
 
 - **NEVER write a section that restates Claude defaults** ("write clean code", "handle errors", "be helpful")
@@ -167,14 +163,6 @@ MANDATORY — run `node scripts/validate-metadata.cjs --name "<name>" --descript
 - **NEVER add a NEVER rule without WHY and INSTEAD**
   **Instead:** Complete the three-part format before moving on.
   **Why:** A prohibition without an alternative gets violated when the obvious path is blocked.
-
-- **NEVER dump all content in a single file**
-  **Instead:** Keep skill body under 200 lines; move detail to `references/` with MANDATORY READ triggers.
-  **Why:** A bloated body loads all at once on every invocation — drowns agent in irrelevant content.
-
-- **NEVER skip Phase 4** (ai-forge-judge self-eval)
-  **Instead:** Run it even if the draft feels good.
-  **Why:** Skills that skip self-eval consistently have U1 or U3 gaps that aren't obvious to the author.
 
 - **NEVER manually apply ai-forge-judge findings one-by-one**
   **Instead:** Invoke `ai-forge-apply` on the numbered improvements list.

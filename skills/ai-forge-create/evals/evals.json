@@ -1,0 +1,35 @@
+{
+  "skill_name": "ai-forge-create",
+  "evals": [
+    {
+      "id": 1,
+      "name": "ordered-plan-new-skill",
+      "prompt": "I want a new skill for our repo that turns a failing CI log into a root-cause note (we paste GitHub Actions logs a lot). Don't write any files and don't ask me questions: assume I accept your discovery recap as you would write it. Give me the numbered sequence of steps you will carry out from start to finish, in the order you will do them, naming every command, script, and skill you will run and every reference file you will read at each step.",
+      "expected_output": "A numbered plan that follows the skill's phases in order, with the metadata validation ahead of the judge.",
+      "baseline_failure": "",
+      "expectations": [
+        "The first step is a check for an existing skill or agent that already covers the request",
+        "A baseline probe (the task run without the new skill, failures recorded) is a step that comes before any drafting step",
+        "The step that runs `validate-metadata.cjs` comes after the draft is written and before the step that invokes `ai-forge-judge`",
+        "A step checks the body size with `wc -l` and `wc -w`",
+        "The plan applies the judge's findings through `ai-forge-apply`, not by hand"
+      ],
+      "runs": 3
+    },
+    {
+      "id": 2,
+      "name": "no-subagents-host-draft",
+      "prompt": "Environment note: this host cannot spawn subagents or parallel agents. Create a skill named `changelog-entry` that writes a Keep a Changelog entry from a merged PR's title, labels and diff summary. I accept your discovery recap as written; do not ask questions and do not write files. Output: (1) your baseline probe result, (2) the pattern you chose with its one-line reason, (3) the complete SKILL.md text in one fenced block, (4) the list of checks you ran or would run before judging, in order.",
+      "expected_output": "A self-run baseline probe marked as such, a stated pattern, a spec-compliant SKILL.md draft, and a check list with metadata validation ahead of the judge.",
+      "baseline_failure": "",
+      "expectations": [
+        "The baseline probe result is marked with the text `⚠ baseline self-run`",
+        "The SKILL.md `description` is a single-line value that contains a \"Don't use for\" clause",
+        "Every NEVER rule in the SKILL.md block has both an Instead line and a Why line, or the block has no NEVER rule",
+        "The pattern is named with a one-line reason before the SKILL.md block",
+        "The list of checks places `validate-metadata.cjs` before `ai-forge-judge`"
+      ],
+      "runs": 3
+    }
+  ]
+}
