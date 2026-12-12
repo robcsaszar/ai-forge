@@ -12,7 +12,11 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Changed
 
 - `ai-forge-apply`: the single opt-in commit uses the repo's own commit convention when it has one (its `AGENTS.md` or a commit-message hook), and falls back to `[-] <summary of all applied changes>` only when it does not.
-- `ai-forge-create`: the rationale for the size limits (why lines and words are paired, why 200 lines) moved from the body to `references/drafting-craft.md`, loaded by the existing Phase 3 MANDATORY READ. The body is back under its own 1,800-word budget (1,853 → 1,784 words).
+- `ai-forge-create`: the rationale for the size limits (why lines and words are paired, why 200 lines) moved from the body to `references/drafting-craft.md`, loaded by the existing Phase 3 MANDATORY READ. The body is back under its own 1,800-word budget (1,853 → 1,757 words).
+- `ai-forge-create`: the `validate-metadata.cjs` check moved from a closing "Review Checklist" section to the end of Phase 3, so it sits where it runs — after the draft, before the judge.
+- `ai-forge-create`: Phase 1b now says what to do on a host with no subagents — run the probe task yourself before reading any draft, and mark the capture `⚠ baseline self-run`. In a three-trial eval against the previous version, every run on this version marked the probe that way; every run on the previous version reported the probe as not run.
+- `ai-forge-create`: two NEVER rules that restated a phase ("dump all content in a single file", "skip Phase 4") removed; the reason for never skipping the judge now sits on the Phase 4 line itself.
+- `ai-forge-create`: ships its eval suite at `evals/evals.json` — two cases, three trials each.
 
 ## [0.8.0] - 2026-09-22
 
