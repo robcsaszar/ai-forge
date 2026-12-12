@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Changed
 
 - `ai-forge-apply`: the single opt-in commit uses the repo's own commit convention when it has one (its `AGENTS.md` or a commit-message hook), and falls back to `[-] <summary of all applied changes>` only when it does not.
+- `ai-forge-create`: the rationale for the size limits (why lines and words are paired, why 200 lines) moved from the body to `references/drafting-craft.md`, loaded by the existing Phase 3 MANDATORY READ. The body is back under its own 1,800-word budget (1,853 → 1,784 words).
 
 ## [0.8.0] - 2026-09-22
 
