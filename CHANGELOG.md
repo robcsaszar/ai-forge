@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [0.9.0] - 2026-12-12
+
+### Added
+
+- `ai-forge-create`: NEVER open an agent with a costume and no instruments ("You are a security expert"). Name the methods, tools, and raw material the role reaches for, and what other than the agent checks its output — a title alone switches vocabulary, not method.
+- `ai-forge-judge`: `references/agent-dimensions.md` gains the matching checkbox — a persona line that names only a title, not the role's methods, tools, and raw material, is a deduction.
+
+### Changed
+
+- `ai-forge-apply`: the single opt-in commit uses the repo's own commit convention when it has one (its `AGENTS.md` or a commit-message hook), and falls back to `[-] <summary of all applied changes>` only when it does not.
+
 ## [0.8.0] - 2026-09-22
 
 ### Fixed
@@ -80,6 +91,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [0.5.0] - 2026-07-10
 
+[0.9.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.9.0
 [0.8.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.8.0
 [0.7.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.7.0
 [0.6.2]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.6.2

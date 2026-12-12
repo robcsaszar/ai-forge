@@ -65,6 +65,7 @@ Does the prompt govern only what actually needs governing — and avoid over-spe
 - [ ] Are the rules clearly applicable to a specific context, or trying to govern everything?
 - [ ] Is there a gap — a known failure mode in this domain that isn't covered?
 - [ ] Do rules have enough context to know WHEN they apply vs. when they don't?
+- [ ] Does the persona line name the role's methods, tools, and raw material, or only a title? A title alone ("You are a security expert") is a costume — the model changes vocabulary, not method. Deduct.
 
 **Red flags** (over-scoping):
 
