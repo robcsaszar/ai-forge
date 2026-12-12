@@ -194,6 +194,10 @@ MANDATORY — run `node scripts/validate-metadata.cjs --name "<name>" --descript
   **Instead:** Include only what the agent needs to perform the task.
   **Why:** Meta-documentation is never loaded during execution — it wastes directory space.
 
+- **NEVER open an agent with a costume and no instruments** ("You are a security expert")
+  **Instead:** Name the methods, tools, and raw material the role reaches for, and what other than the agent checks its output.
+  **Why:** A title alone switches vocabulary, not method — the agent writes like the expert and works as before.
+
 - **NEVER write a vague description without explicit WHEN triggers and searchable keywords**
   **Instead:** Include "Use when...", specific scenarios, and domain-specific terms.
   **Why:** The description is the only thing the agent sees when deciding which skill to load — poor description = skill never activates.

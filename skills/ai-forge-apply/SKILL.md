@@ -110,7 +110,7 @@ If git mode was enabled and at least one item was approved:
 All changes applied. Commit? (y)es / (n)o — leave staged
 ```
 
-On `y`: stage and commit once. Message format: `[-] <summary of all applied changes>` — use ticket number from branch name if available.
+On `y`: stage and commit once. Message format: the repo's commit convention when it has one (its `AGENTS.md` or a commit-message hook) — otherwise `[-] <summary of all applied changes>` — use ticket number from branch name if available.
 
 On `n`: leave changes staged but uncommitted.
 
