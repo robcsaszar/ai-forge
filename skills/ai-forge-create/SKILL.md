@@ -81,7 +81,7 @@ Write to earn tokens. For every **sentence**, ask: **"Does Claude already know t
 
 Before writing each line, ask: **"What failure mode does this prevent?"** If you can't answer, delete it.
 
-**MANDATORY — READ [`references/drafting-craft.md`](references/drafting-craft.md)** for leading words, degrees of freedom, completion criteria, and the NEVER rule format.
+**MANDATORY — READ [`references/drafting-craft.md`](references/drafting-craft.md)** for leading words, degrees of freedom, completion criteria, the NEVER rule format, and size-limit rationale.
 
 ### Description requirements (THE most critical field)
 
@@ -108,9 +108,7 @@ Before writing each line, ask: **"What failure mode does this prevent?"** If you
 | Agent .agent.md | 300 lines / ~2,700 words | No overflow — must be self-contained |
 | Instruction file | 150 lines | Keep lean — loads eagerly on glob match |
 
-Check with `wc -l` and `wc -w`. Words are what actually load; lines are the eyeball proxy. The two numbers are set to bind at roughly the same point (markdown prose runs 6–9 words per line) — if one limit fired far earlier than the other, the looser one would be decoration.
-
-The 200-line skill budget is a deliberate house rule well under the spec's 500-line ceiling: a pack about token economy holds itself tighter than the limit.
+Check with `wc -l` and `wc -w`.
 
 **For Skills** — MANDATORY READ [`references/skills-taxonomy.md`](references/skills-taxonomy.md) for: directory structure, progressive disclosure, scripts guidelines, and skill frontmatter optional fields. Do NOT load this file for agents.
 

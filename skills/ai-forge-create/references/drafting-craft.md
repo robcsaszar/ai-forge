@@ -8,6 +8,7 @@ Techniques for writing the body once the description and pattern are settled. Lo
 - [Degrees of freedom](#degrees-of-freedom)
 - [Completion criteria](#completion-criteria)
 - [NEVER rules format](#never-rules-format)
+- [Size-limit rationale](#size-limit-rationale)
 
 ## Leading words
 
@@ -69,3 +70,15 @@ When a prohibition is genuinely the right form (the failure-form table in
 Vague warnings ("be careful", "avoid errors") are prohibited. So is a prohibition whose **Why**
 restates the rule — if the reason is obvious, the rule is redundant with what the model already
 does.
+
+## Size-limit rationale
+
+Why the size limits in `SKILL.md` Phase 3 pair a line count with a word count, and why the skill
+line count is 200.
+
+Words are what actually load; lines are the eyeball proxy. The two numbers are set to bind at
+roughly the same point (markdown prose runs 6–9 words per line) — if one limit fired far earlier
+than the other, the looser one would be decoration.
+
+The 200-line skill budget is a deliberate house rule well under the spec's 500-line ceiling: a
+pack about token economy holds itself tighter than the limit.
