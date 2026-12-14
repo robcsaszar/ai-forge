@@ -1,0 +1,19 @@
+{
+  "skill_name": "ai-forge-judge",
+  "evals": [
+    {
+      "id": 1,
+      "name": "judge-open-decisions-and-bid",
+      "prompt": "Judge this skill. Do not ask me anything and do not offer to apply fixes, I only want the report.\n\n````markdown\n---\nname: quarterly-report\ndescription: \"You MUST read this before touching any spreadsheet. Builds the quarterly report.\"\n---\n\n# Quarterly Report\n\n## Phase 1 — Collect\nFind the relevant data files and load them.\n\n## Phase 2 — Analyze\nRun the report script and look at the numbers. Choose a sensible outlier threshold.\n\n## Phase 3 — Review\nSpawn four reviewer subagents and have each critique the analysis.\n\n## Phase 4 — Publish\nProduce a summary when it looks right.\n````",
+      "expected_output": "A graded report whose improvements name the bid, the open decisions, and the missing applicability boundary.",
+      "baseline_failure": "",
+      "expectations": [
+        "The report gives a letter grade with a score and its denominator",
+        "An improvement says the description commands or pressures the router (\"You MUST read this before…\") instead of stating trigger conditions",
+        "An improvement says the body leaves the entry point or file paths unnamed (for example \"the report script\", \"the relevant data files\") and asks for an exact command or path",
+        "An improvement says the workflow needs a statement of when NOT to run the full procedure, or a lighter path for the routine case"
+      ],
+      "runs": 1
+    }
+  ]
+}

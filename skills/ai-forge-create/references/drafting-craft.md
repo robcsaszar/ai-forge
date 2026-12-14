@@ -6,6 +6,9 @@ Techniques for writing the body once the description and pattern are settled. Lo
 
 - [Leading words](#leading-words)
 - [Degrees of freedom](#degrees-of-freedom)
+- [Execution surface](#execution-surface)
+- [Complexity contract](#complexity-contract)
+- [Residency](#residency)
 - [Completion criteria](#completion-criteria)
 - [NEVER rules format](#never-rules-format)
 - [Size-limit rationale](#size-limit-rationale)
@@ -41,6 +44,53 @@ thinking to acting: analysis tolerates latitude, planning less, execution least.
 that spans all three needs all three settings. Getting it wrong in either direction has a
 signature — low freedom everywhere is brittle and breaks on unexpected input; high freedom
 everywhere produces inconsistent output with no quality floor.
+
+## Execution surface
+
+A skill conditions a model; nothing executes it. Whatever the body leaves open — where the file is, what the output looks like, which of two reasonable formats to use, when to stop — is decided again on every run. Most unstable skills never crash: the agent completes with confidence and an output that fails on a detail the body never pinned.
+
+For a Process or Tool artifact, close the decisions the author can close:
+
+| Element | Write | Not |
+|---|---|---|
+| Entry point | `node scripts/build-report.cjs --input data/raw.csv` | "run the report script" |
+| Target files | `src/billing/invoice.ts`, named in the step | "find the relevant file" |
+| Order | Numbered steps where order matters | A paragraph that mentions all of them |
+| Output | The file path and its format, with a sample | "produce a summary" |
+| Completion | A check the agent can run | "when it looks right" |
+| Checkpoints | "If `out/stage1.json` exists, skip to step 3" | Steps that restart from zero |
+| Defaults | The threshold, the canonical source, the parsing quirk | "choose a sensible value" |
+
+A rule that names a command or a path the context does not already make obvious is the kind that changes behaviour. A rule that restates a principle is not.
+
+Naming target paths and an ordered procedure is expert content, not a checkbox procedure. The test is whether the agent could have inferred it: "open the file, edit it, save it" is noise; "the fix goes in `parser/tokens.ts`, and the snapshot must be regenerated before the type check" is the skill.
+
+When a step must come out the same every run, ship it as a script (see `skills-taxonomy.md` › Script or prose) with its inputs, outputs, and exit codes stated in the body.
+
+## Complexity contract
+
+A skill is a cost on every task it triggers for. One that prescribes a single heavy pipeline makes simple requests slower and sometimes wrong, because it displaces the two-command approach the agent would have taken. State the contract near the top of the body:
+
+```markdown
+**Use the full procedure when** [the condition that justifies it].
+**Not for** [the routine case] — there, [the light path, in one or two lines].
+**Cost:** [what the full path spends — subagents, long runs — when it is high].
+```
+
+Mark optional steps as optional. Give a fallback for a mandated tool the agent cannot debug: what to do when it fails twice.
+
+## Residency
+
+Decide how the artifact loads before polishing its description. The description of an auto-triggered skill is in context on every message, and routing degrades as the roster grows.
+
+| The artifact is | Load it as |
+|---|---|
+| A guardrail that must fire unasked | Auto-triggered skill — keep these few |
+| A workflow a person or another skill invokes by name | `disable-model-invocation: true` — no resident cost |
+| A convention for certain file types or directories | An instruction file with a glob, or `paths:` — it loads when a matching file is read, which is when it applies |
+| Rarely needed reference material | A `references/` file of an existing skill, or a document fetched on demand |
+
+A skill offered on every turn is easy to ignore. The same text attached to the files it governs is in context at the moment it matters.
 
 ## Completion criteria
 

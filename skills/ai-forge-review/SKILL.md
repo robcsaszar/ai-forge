@@ -30,12 +30,13 @@ Before starting, identify what you are reviewing and adjust focus:
 | 1. Purpose & Scope | Yes | Yes | Yes |
 | 2. Model Selection | Yes | Skip | Skip |
 | 3. Instructions & Prompt Quality | Yes | Yes | Yes |
-| 4. Tools & Permissions | Yes | Skip | Skip |
+| 4. Tools & Permissions | Yes | Bundle only (4a) | Skip |
+| 8a. Skill directory | Skip | Yes | Skip |
 | 5. Context & Input Handling | Yes | Context efficiency only | Skip |
 | 6. Failure Modes & Recovery | Yes | Skip | Skip |
 | 7. Testing & Observability | Yes | Example inputs only | Skip |
 
-For skills, also check: description triggers (is the skill discoverable?), file structure (body under 200 lines?), directory compliance (no stray files at skill root — see checklist section 8a), and whether the `ai-forge-create` checklist was followed.
+A skill that ships `scripts/`, hooks, or shell blocks is not exempt from section 4: run checklist section 4a on the bundle. For skills, also check: description triggers (is the skill discoverable?), file structure (body under 200 lines?), directory compliance (no stray files at skill root — see checklist section 8a), and whether the `ai-forge-create` checklist was followed.
 
 **Ambiguous type?** If artifact could be agent or skill (e.g., no frontmatter, unclear intent), ask the author to classify before proceeding. Default: treat as Agent if it has tools/permissions, Skill if it's a SKILL.md file.
 
@@ -68,9 +69,10 @@ After the sequence and before the verdict, stop asking and start attacking. The 
 
 1. **Facts** — verify every command, path, tool name, and platform claim against real docs or the codebase. False guidance is worse than absent guidance: the author trusts it and stops checking.
 2. **Over-triggering** — name **three realistic requests** where this artifact would activate but shouldn't. A roster has dozens of competitors; an artifact that fires on adjacent work is a tax on all of them.
-3. **Misleading guidance** — find one concrete case where following the artifact literally produces a *worse* outcome than ignoring it.
-4. **Gaps** — the most probable real-world task variant the guidance cannot handle.
-5. **Structure** — description/body alignment, content in the wrong layer, sections nothing reaches.
+3. **Misleading guidance** — find one concrete case where following the artifact literally produces a *worse* outcome than ignoring it. For a multi-step skill, try the routine request first: a heavy procedure with no "not for" boundary and no light path fails here.
+4. **Intent versus implementation** — state what the description lets a reader expect, then what the steps and scripts actually do, and name any difference: a side effect nobody declared, a check that cannot fail, data sent somewhere, an activation scope wider than the job.
+5. **Gaps** — the most probable real-world task variant the guidance cannot handle.
+6. **Structure** — description/body alignment, content in the wrong layer, sections nothing reaches.
 
 Every finding names a **concrete failing case**, not an opinion, and carries one label:
 

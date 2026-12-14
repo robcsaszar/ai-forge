@@ -39,6 +39,8 @@ Dimensions are grouped. Universal dimensions always apply. Type-specific modules
 | D | 60–69% | Below average — significant issues |
 | F | <60% | Poor — needs fundamental redesign |
 
+Step 0 selects the groups. Read a group's reference only when Step 0 selects that group.
+
 ### Group U: Universal (80 pts) — always scored
 
 **MANDATORY — READ [`references/universal-dimensions.md`](references/universal-dimensions.md)**
@@ -53,7 +55,7 @@ Dimensions are grouped. Universal dimensions always apply. Type-specific modules
 
 ### Group S: Skill Module (40 pts) — SKILL.md targets only
 
-**MANDATORY — READ [`references/skill-dimensions.md`](references/skill-dimensions.md)**
+**READ when selected — [`references/skill-dimensions.md`](references/skill-dimensions.md)**
 
 | ID | Dimension | Pts |
 |----|-----------|-----|
@@ -63,7 +65,7 @@ Dimensions are grouped. Universal dimensions always apply. Type-specific modules
 
 ### Group C: Agent / System Prompt Module (40 pts) — agent definitions and system prompts
 
-**MANDATORY — READ [`references/agent-dimensions.md`](references/agent-dimensions.md)**
+**READ when selected — [`references/agent-dimensions.md`](references/agent-dimensions.md)**
 
 | ID | Dimension | Pts |
 |----|-----------|-----|
@@ -73,7 +75,7 @@ Dimensions are grouped. Universal dimensions always apply. Type-specific modules
 
 ### Group B: Bash/Shell Module (30 pts) — prompts that contain shell/CLI guidance
 
-**MANDATORY — READ [`references/bash-dimensions.md`](references/bash-dimensions.md)**
+**READ when selected — [`references/bash-dimensions.md`](references/bash-dimensions.md)**
 
 | ID | Dimension | Pts |
 |----|-----------|-----|
@@ -141,7 +143,7 @@ If a reference file cannot be read, halt and report: `[ERROR] Cannot score Group
 
 ### Step 5: Generate Report
 
-**MANDATORY — READ [`references/report-template.md`](references/report-template.md)** for the exact report structure. Follow it precisely.
+**MANDATORY — READ [`references/report-template.md`](references/report-template.md)** for the exact report structure. Follow it precisely. Write the report in the reply unless the caller names a file.
 
 ---
 
@@ -185,5 +187,7 @@ ai-forge-judge can and should evaluate itself. The criteria must be self-consist
   **INSTEAD:** Score S1 harshly for vague or keyword-poor descriptions.
 - **NEVER** compare percentage scores across evaluations without checking which groups were scored
   **INSTEAD:** Always note the denominator in the report.
+- **NEVER** propose rewording or cutting an [E] passage because it reads awkwardly — rewriting without run evidence pulls an artifact toward what the model would have written anyway and erases the knowledge that made it worth having
+  **INSTEAD:** Leave expert content as written unless a transcript or eval result shows it misleading; say which evidence, in the improvement.
 - **NEVER** place Numbered Improvements before Detailed Analysis — the reader needs context before recommendations
   **INSTEAD:** Always write Detailed Analysis first, then Numbered Improvements immediately after.

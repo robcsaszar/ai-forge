@@ -46,17 +46,21 @@ cp -r skills/ai-forge-judge /path/to/project/.claude/skills/
 | Skill | Description |
 |-------|-------------|
 | [ai-forge-apply](skills/ai-forge-apply) | HITL application of a numbered list one item at a time: status board upfront, per-item approve/skip, commits after each approved item |
-| [ai-forge-audit](skills/ai-forge-audit) | Batch-evaluates every skill and agent in a repo with ai-forge-judge and renders one consolidated grade report, worst first |
+| [ai-forge-audit](skills/ai-forge-audit) | Checks a repo's whole roster with zero-dependency scripts (same-job conflicts, stale repo references, undeclared capabilities, standing token cost), then grades every skill and agent with ai-forge-judge in one report, worst first |
 | [ai-forge-create](skills/ai-forge-create) | Creates a new skill, agent definition, or instruction file via discovery recap, pattern selection, and a judge + apply quality gate |
-| [ai-forge-eval](skills/ai-forge-eval) | Behavioral eval for skills and agents: parallel with-artifact vs baseline runs, assertion grading, blind A/B comparison, and optional benchmark trend tracking |
+| [ai-forge-eval](skills/ai-forge-eval) | Behavioral eval for skills and agents: parallel with-artifact vs baseline runs, assertion grading, blind A/B comparison, skill-bypass detection, a two-stage gate, and benchmark and utility history in `.ai-forge/` |
 | [ai-forge-judge](skills/ai-forge-judge) | Evaluates any LLM prompt for quality: grouped dimensional scoring, letter grade, and a step-through-ready improvements list |
-| [ai-forge-recap](skills/ai-forge-recap) | Reads a skill or agent's actual body and reports what it really does versus what its description claims |
+| [ai-forge-recap](skills/ai-forge-recap) | Reads a skill or agent's actual body and bundled scripts and reports what it really does versus what its description claims, undeclared capabilities included |
 | [ai-forge-review](skills/ai-forge-review) | Critically stress-tests an agent, skill, or AI workflow definition before it ships |
 | [ai-forge-update](skills/ai-forge-update) | Updates an existing skill or agent: structured recap, drift detection, change elicitation, and a post-change quality gate |
 
 ## Safety
 
 `ai-forge-create`, `ai-forge-audit`, and `ai-forge-eval` ship small helper scripts. Read [SAFETY.md](SAFETY.md) for what each does.
+
+## State
+
+The skills never store state inside a skill. Baselines, benchmarks, run history, provenance, the retired list, and the optional usage log live in a `.ai-forge/` directory at the repo root. To adopt the pack in a repo that already has skills, run `node skills/ai-forge-audit/scripts/scan-repo.cjs --init`: it reads the skills, writes a baseline, and prints where to start. Exclude `.ai-forge/` from code formatters, and git-ignore `.ai-forge/usage/`.
 
 ## License
 

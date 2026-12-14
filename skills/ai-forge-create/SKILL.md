@@ -17,6 +17,8 @@ Before anything else, check whether this already exists. Glob the platform roots
 - **Partial match** — name it, then continue; the new artifact must state how it differs in its own description.
 - **No match** — continue silently.
 
+Then check `.ai-forge/graveyard.json` when it exists: a retired name or job is a challenge — quote its reason.
+
 ---
 
 ## Phase 1 — Discovery
@@ -81,7 +83,9 @@ Write to earn tokens. For every **sentence**, ask: **"Does Claude already know t
 
 Before writing each line, ask: **"What failure mode does this prevent?"** If you can't answer, delete it.
 
-**MANDATORY — READ [`references/drafting-craft.md`](references/drafting-craft.md)** for leading words, degrees of freedom, completion criteria, the NEVER rule format, and size-limit rationale.
+**MANDATORY — READ [`references/drafting-craft.md`](references/drafting-craft.md)** for leading words, degrees of freedom, execution surface, complexity contract, residency, completion criteria, the NEVER rule format, and size-limit rationale.
+
+A Process or Tool draft needs an **execution surface** and a **complexity contract** before Phase 4. Copied skill → stamp its origin (`ai-forge-audit`'s `scan-repo.cjs --stamp`).
 
 ### Description requirements (THE most critical field)
 
@@ -89,7 +93,7 @@ Before writing each line, ask: **"What failure mode does this prevent?"** If you
 - Answers WHEN (trigger scenarios — "Use when...", "Trigger phrases:")
 - Contains searchable KEYWORDS (domain terms, file extensions, action verbs) — prefer the words the Phase 1b baseline agent used, since those are what a real user types
 - Max 1024 chars (hard limit); concise and actionable for agents
-- **Counteract under-triggering** — the common failure is a skill that never fires, not one that fires too often. Be slightly pushy: "Use whenever the user mentions X, even if they don't ask for Y by name." Pair it with a negative trigger so the extra reach stays bounded
+- **Counteract under-triggering** — the common failure is a skill that never fires, not one that fires too often. Widen the *conditions*: "Use whenever the user mentions X, even if they don't ask for Y by name." Pair it with a negative trigger so the extra reach stays bounded. Never bid ("you MUST use this")
 - **Describe triggers, not the workflow** — a description that narrates the steps gets acted on directly and the agent skips the body. State the conditions under which to load it; the body states what to do
 - **`when_to_use` is optional overflow, not a second description** — Claude Code truncates `description` + `when_to_use` combined at **1,536 chars** in the skill listing, so anything past that is silently cut. Keep the load-bearing triggers in `description`
 - **Single-line value** — NEVER use YAML multiline (`|` or `>`)
@@ -108,7 +112,7 @@ Before writing each line, ask: **"What failure mode does this prevent?"** If you
 | Agent .agent.md | 300 lines / ~2,700 words | No overflow — must be self-contained |
 | Instruction file | 150 lines | Keep lean — loads eagerly on glob match |
 
-Check with `wc -l` and `wc -w`. A bloated body loads all at once on every invocation and drowns the agent in irrelevant content.
+Check with `wc -l` and `wc -w`.
 
 **For Skills** — MANDATORY READ [`references/skills-taxonomy.md`](references/skills-taxonomy.md) for: directory structure, progressive disclosure, scripts guidelines, and skill frontmatter optional fields. Do NOT load this file for agents.
 
@@ -183,7 +187,3 @@ Recommended for Process and Tool pattern artifacts, and any artifact whose outpu
 - **NEVER open an agent with a costume and no instruments** ("You are a security expert")
   **Instead:** Name the methods, tools, and raw material the role reaches for, and what other than the agent checks its output.
   **Why:** A title alone switches vocabulary, not method — the agent writes like the expert and works as before.
-
-- **NEVER write a vague description without explicit WHEN triggers and searchable keywords**
-  **Instead:** Include "Use when...", specific scenarios, and domain-specific terms.
-  **Why:** The description is the only thing the agent sees when deciding which skill to load — poor description = skill never activates.

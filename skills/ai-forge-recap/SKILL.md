@@ -11,11 +11,13 @@ Audit a skill or agent by reading its actual implementation and reporting what i
 
 ## What to Read
 
-Use the path provided or resolved by the environment. If not found, report "Not found" and stop.
+Use the path provided. Given only a name, resolve it under each platform root — `<root>/skills/<name>/SKILL.md`, then `<root>/agents/<name>.*`. If not found, report "Not found" and stop.
 
 For skills: also read any `references/` files marked **MANDATORY READ** — behaviors that live outside the main body still count.
 
 If a `references/` directory exists but no files are marked MANDATORY READ, include this note in **Undeclared behaviors**: "references/ directory present but no MANDATORY READ triggers — possible Orphan References pattern."
+
+For skills that ship `scripts/`, hooks, or shell blocks: read them. What a script does is part of what the skill does, and it is where behavior the description never mentions accumulates.
 
 For agents: read the full `.agent.md` file including frontmatter (model, tools, etc.).
 
@@ -33,6 +35,8 @@ The description makes four implicit claims. Check each against the body:
 4. **Scope** — does the description under- or over-state coverage?
 
 Also scan for **undeclared behaviors**: things the body does that the description never mentions. Focus on locations where iterative edits silently accumulate new behavior: NEVER rules, phases/steps, skip/exit conditions, reference-loading triggers, confirmation loops, conditional output sections, and tool/skill invocations.
+
+**Capabilities** — for each script and shell block, state what it does as a contract: given [inputs], it [actions], leaving [outputs and side effects]. Compare that with what the description lets a reader expect. Report as undeclared any network call, credential or environment read, file deletion, write outside the working tree, or download-and-run that the description and `compatibility` do not imply — and any check that cannot fail (a validator that reports success on every input). These are **Significant drift** by default: the user agreed to the description, not to the bundle.
 
 **Short targets** (<15 lines body): Focus on scope accuracy over exhaustive four-claim comparison. A minimal body with a matching description is Aligned — don't manufacture drift from brevity.
 
@@ -57,6 +61,10 @@ Also scan for **undeclared behaviors**: things the body does that the descriptio
 - [behavior in body not mentioned in description]
 (or "None found")
 
+**Undeclared capabilities:**
+- [file:line — what it does — what the description led a reader to expect]
+(or "None found" / "No scripts or shell blocks")
+
 **Verdict:** Aligned / Minor drift / Significant drift
 ```
 
@@ -69,7 +77,7 @@ After writing the recap block, classify the findings into two buckets:
 - **Frontmatter drift**: discrepancies in the `name` or `description` fields
 - **Body drift**: behavioral discrepancies or undeclared behaviors
 
-If neither bucket has findings, output "No drift found." and stop — do not show the action menu.
+If neither bucket has findings, output "No drift found." and stop — do not show the action menu. With no user present, print the recap and stop.
 
 Otherwise, show only the options relevant to what was found:
 
@@ -109,7 +117,7 @@ Invoke `ai-forge-review` on the recapped agent. Only available for agent definit
 
 **Minor drift**: Description is imprecise but not misleading. The artifact would still be selected for the right task.
 
-**Significant drift**: Description would cause the artifact to be selected for the wrong task, OR the agent would miss a key behavior because the description omits it.
+**Significant drift**: Description would cause the artifact to be selected for the wrong task, OR the agent would miss a key behavior because the description omits it, OR the bundle has a capability the description does not imply — routing may be right and the user is still misled.
 
 An *incomplete* description (missing behaviors) differs from a *wrong* description (claiming behaviors that don't exist). Flag both, label them separately.
 

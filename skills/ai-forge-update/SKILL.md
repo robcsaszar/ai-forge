@@ -65,11 +65,16 @@ On `(n)`: ask what's incorrect, revise the recap, and re-confirm before proceedi
 
 **Goal**: A numbered change list that is specific, unambiguous, and consistent with the existing artifact. Do not touch the file until the list is confirmed.
 
-**Read the evidence first.** If `evals/` results, benchmark output, or run transcripts exist for this artifact, read them before asking what to change. Observed friction beats recalled friction — what a user remembers going wrong and what actually went wrong routinely differ, and only one of them is in the transcript.
+**Read the evidence first.** If `evals/` results, `.ai-forge/benchmarks/` or `.ai-forge/history/` entries, or run transcripts exist for this artifact, read them before asking what to change. When `ai-forge-audit` is installed and the repo has `.ai-forge/baseline.json`, run `node <ai-forge-audit dir>/scripts/scan-repo.cjs` from the repo root and load every finding that names this artifact as a draft change — a stale path or an undeclared capability is a change the user should not have to remember. Observed friction beats recalled friction — what a user remembers going wrong and what actually went wrong routinely differ, and only one of them is in the transcript.
 
 **MANDATORY — READ [`references/iteration-guide.md`](references/iteration-guide.md)** before eliciting: how to size the change (iterate vs redesign), and how to translate a reported symptom into an actual edit.
 
 If the change is a redesign — wrong phases, wrong scope, over half the body moving — say so and hand off to `ai-forge-create` rather than patching.
+
+Two change types have their own procedure — load the reference only for that type:
+
+- **Two skills do the same job** (an audit `same_job` row, or found in Phase 0) → [`references/conflict-resolution.md`](references/conflict-resolution.md): merge, or one joint worked example in each.
+- **Harden** — move a mature skill's fixed step order and gates into a script → [`references/harden.md`](references/harden.md).
 
 ### Loop
 
@@ -138,7 +143,7 @@ Invoke `ai-forge-judge` on the modified artifact. Its report ends with one quest
 If apply applied zero findings (every item skipped or marked obsolete), surface:
 
 ```text
-No judge findings applied — (a)ccept current grade / (r)evise scope / (q)uit without saving
+No judge findings applied — (a)ccept current grade / (r)evise scope / (q)uit
 ```
 
 On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft.
@@ -153,7 +158,7 @@ Stuck on [item] — (a)ccept current state / (r)evise scope / (s)kip
 
 ## Phase 4 — Save & Close
 
-Write the updated artifact to the path it was read from.
+`ai-forge-apply` wrote each approved change to the artifact's own path in Phases 2 and 3. Confirm the file on disk holds them; on `(q)uit`, the applied changes stay and the close-out lists them.
 
 Print a one-block close-out:
 

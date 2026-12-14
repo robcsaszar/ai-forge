@@ -7,10 +7,12 @@
  * at a deleted file, or a reference file is never loaded by anything.
  *
  * Usage:
- *   node scripts/check-ecosystem.cjs [--roots <dir>[,<dir>...]] [--threshold 0.4] [--strict]
+ *   node scripts/check-ecosystem.cjs [--roots <dir>[,<dir>...]] [--include-user]
+ *     [--threshold 0.4] [--candidate-threshold 0.2] [--word-budget 1800] [--strict]
  *
- * Default roots cover every platform convention:
- *   .claude/skills .github/skills .codex/skills .gemini/skills .agents/skills skills
+ * Default roots: every .<vendor>/skills directory in the working directory, plus skills/.
+ * --include-user adds every ~/.<vendor>/skills directory, since a user-level install can
+ * take over from a project-level skill that does the same job.
  *
  * Output: JSON report on stdout.
  * Exit: 0 normally (or warnings only); 10 with --strict when errors exist;
@@ -21,6 +23,8 @@
 const fs = require('fs');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const path = require('path');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const os = require('os');
 
 // ── Arguments ─────────────────────────────────────────────────────────────────
 
@@ -30,21 +34,34 @@ function arg(flag, fallback = null) {
   return i !== -1 && args[i + 1] !== undefined ? args[i + 1] : fallback;
 }
 
-const DEFAULT_ROOTS = [
-  '.claude/skills',
-  '.github/skills',
-  '.codex/skills',
-  '.gemini/skills',
-  '.agents/skills',
-  'skills',
-];
+function vendorRoots(base) {
+  let entries;
+  try {
+    entries = fs.readdirSync(base, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter(e => e.isDirectory() && e.name.startsWith('.') && fs.existsSync(path.join(base, e.name, 'skills')))
+    .map(e => path.join(base, e.name, 'skills'))
+    .sort();
+}
+
+const DEFAULT_ROOTS = [...vendorRoots('.'), ...(fs.existsSync('skills') ? ['skills'] : [])];
 
 const roots = (arg('--roots') ?? DEFAULT_ROOTS.join(',')).split(',').map(s => s.trim()).filter(Boolean);
+if (args.includes('--include-user')) roots.push(...vendorRoots(os.homedir()));
 const strict = args.includes('--strict');
 
 const threshold = Number(arg('--threshold', '0.4'));
 if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1) {
   process.stderr.write(`ARGUMENT ERROR: --threshold must be a number in (0, 1] — got '${arg('--threshold')}'.\n`);
+  process.exit(2);
+}
+
+const candidateThreshold = Number(arg('--candidate-threshold', '0.2'));
+if (!Number.isFinite(candidateThreshold) || candidateThreshold <= 0 || candidateThreshold > 1) {
+  process.stderr.write('ARGUMENT ERROR: --candidate-threshold must be a number in (0, 1].\n');
   process.exit(2);
 }
 
@@ -152,6 +169,72 @@ for (let i = 0; i < artifacts.length; i += 1) {
   }
 }
 
+// ── 1b. Same-job candidates (description + body signature) ───────────────────
+// Lexical overlap of descriptions misses two skills that do one job in different words.
+// The body signature is what a skill makes the agent touch: commands and paths. A pair that
+// shares either signal is a candidate only; whether the two do the same job is a judgment
+// the caller makes. Candidates are not warnings.
+
+const COMMAND_HEAD = /^\s*(?:\$\s+)?([a-z][a-z0-9_.-]*(?:\s+[a-z][a-z0-9:_-]*)?)/;
+const PATH_LIKE = /(?<![A-Za-z0-9_@.\-/:])((?:[A-Za-z0-9_@.-]+\/)+[A-Za-z0-9_@.-]+)/g;
+const RULE_LINE = /\b(NEVER|ALWAYS|MUST|Do not|Don't)\b/;
+
+function signature(body) {
+  const sig = new Set();
+  let inFence = false;
+  for (const line of body.split(/\r?\n/)) {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+    } else if (inFence) {
+      const head = line.match(COMMAND_HEAD);
+      if (head) sig.add(`cmd:${head[1]}`);
+    } else {
+      for (const span of line.matchAll(/`([^`\n]+)`/g)) {
+        const head = span[1].match(COMMAND_HEAD);
+        if (head && /\s/.test(span[1])) sig.add(`cmd:${head[1]}`);
+      }
+    }
+    for (const m of line.matchAll(PATH_LIKE)) {
+      if (!/^(references|scripts|assets|agents|evals)\//.test(m[1])) sig.add(`path:${m[1]}`);
+    }
+  }
+  return sig;
+}
+
+const sig = new Map(artifacts.map(a => [a.dir, signature(a.body)]));
+const ruleCount = a => a.body.split(/\r?\n/).filter(l => RULE_LINE.test(l)).length;
+const sameJobCandidates = [];
+
+for (let i = 0; i < artifacts.length; i += 1) {
+  for (let j = i + 1; j < artifacts.length; j += 1) {
+    const a = artifacts[i];
+    const b = artifacts[j];
+    // eslint-disable-next-line no-continue
+    if (a.name === b.name) continue;
+    const descScore = jaccard(kw.get(a.dir), kw.get(b.dir));
+    const sa = sig.get(a.dir);
+    const sb = sig.get(b.dir);
+    const sharedArtifacts = [...sa].filter(x => sb.has(x));
+    const bodyScore = jaccard(sa, sb);
+    const byBody = sharedArtifacts.length >= 4 && bodyScore >= candidateThreshold;
+    // eslint-disable-next-line no-continue
+    if (descScore < candidateThreshold && !byBody) continue;
+    sameJobCandidates.push({
+      artifacts: [a.name, b.name],
+      locations: [a.dir, b.dir],
+      description_overlap: Number(descScore.toFixed(2)),
+      body_overlap: Number(bodyScore.toFixed(2)),
+      shared_terms: [...kw.get(a.dir)].filter(w => kw.get(b.dir).has(w)).slice(0, 12),
+      shared_artifacts: sharedArtifacts.slice(0, 12),
+      rule_lines: [ruleCount(a), ruleCount(b)],
+      cross_referenced: a.body.includes(b.name) && b.body.includes(a.name),
+    });
+  }
+}
+sameJobCandidates.sort(
+  (x, y) => Math.max(y.description_overlap, y.body_overlap) - Math.max(x.description_overlap, x.body_overlap),
+);
+
 // ── 2. Duplicate and shadowed names ───────────────────────────────────────────
 
 const byName = new Map();
@@ -174,7 +257,7 @@ for (const [name, list] of byName) {
       artifacts: [name],
       detail:
         `'${name}' appears in ${list.length} locations (${list.map(a => a.root).join(', ')}) — `
-        + 'only the highest-priority copy is routable; the rest are silently shadowed',
+        + 'install location, not listing order, decides which copy runs; the rest are silently shadowed',
     });
   }
 }
@@ -288,12 +371,14 @@ const report = {
   roots_scanned: roots,
   artifacts_found: artifacts.length,
   artifacts: artifacts.map(a => ({ name: a.name, root: a.root, words: a.words })),
-  thresholds: { collision_jaccard: threshold, word_budget: WORD_BUDGET },
+  thresholds: { collision_jaccard: threshold, candidate_jaccard: candidateThreshold, word_budget: WORD_BUDGET },
+  same_job_candidates: sameJobCandidates.slice(0, 25),
   errors,
   warnings,
   summary: {
     errors: errors.length,
     warnings: warnings.length,
+    same_job_candidates: sameJobCandidates.length,
     healthy: errors.length === 0 && warnings.length === 0,
   },
 };

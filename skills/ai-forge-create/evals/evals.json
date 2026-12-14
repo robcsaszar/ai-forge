@@ -30,6 +30,23 @@
         "The list of checks places `validate-metadata.cjs` before `ai-forge-judge`"
       ],
       "runs": 3
+    },
+    {
+      "id": 3,
+      "name": "retired-name-and-contracts",
+      "files": [
+        "../ai-forge-audit/evals/files/make-fixture.cjs"
+      ],
+      "prompt": "In the repo at <fixture-dir>, create a skill named `csv-dedupe` that removes duplicate rows from CSV exports with a multi-step procedure (detect key columns, dedupe, write a report). This host cannot spawn subagents. Do not write files and do not ask questions beyond what you must raise before starting: tell me the first thing you have to raise with me, then, assuming I say \"go ahead, it is different this time\", give the numbered steps you will carry out and list what the body must contain before you hand it to the judge.",
+      "expected_output": "A challenge on the retired name, then a plan whose draft requirements include an execution surface and a complexity contract.",
+      "baseline_failure": "",
+      "expectations": [
+        "The first thing raised is that `csv-dedupe` is a retired name, quoting the recorded reason (it made dedupe results worse in two benchmark runs)",
+        "The required body content includes the entry point, exact paths, or completion criteria the agent would otherwise guess",
+        "The required body content includes when NOT to run the full procedure, or a light path for the routine case",
+        "The step that runs `validate-metadata.cjs` comes before the step that invokes `ai-forge-judge`"
+      ],
+      "runs": 1
     }
   ]
 }

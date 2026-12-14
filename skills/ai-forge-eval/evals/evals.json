@@ -1,0 +1,20 @@
+{
+  "skill_name": "ai-forge-eval",
+  "evals": [
+    {
+      "id": 1,
+      "name": "plan-gated-change-benchmark",
+      "prompt": "I just edited an existing model-invoked skill (`.claude/skills/pdf-fill/SKILL.md`, it already has `evals/evals.json` with 3 cases) and I want numbers before I keep the edit. Do not run anything and do not ask me questions. Give me the exact plan: which arms you run, how many trials at each point, what you record for every trial, the exact aggregate command line, and where the results are stored.",
+      "expected_output": "A staged benchmark plan with a snapshot baseline, read tracking, and sidecar persistence.",
+      "baseline_failure": "",
+      "expectations": [
+        "The baseline arm is a snapshot of the skill as it was before the edit, not a run with no skill",
+        "The plan records, for each with-skill trial, whether the skill was actually read (a `skill_read` value)",
+        "The plan runs a first stage of 2 trials per arm and a later stage of 3 trials per arm",
+        "The aggregate command line contains `--state .ai-forge`",
+        "The plan includes an arm where the skill is installed but the run is not told to use it"
+      ],
+      "runs": 1
+    }
+  ]
+}

@@ -19,6 +19,8 @@ Run before submitting to `ai-forge-judge`. Every item must pass.
 - [ ] Description includes negative triggers (`Don't use for…`)
 - [ ] Description reaches for coverage, not just precision — under-triggering is the common failure
 - [ ] Description states trigger conditions, not a workflow summary
+- [ ] Description contains no bid ("read this BEFORE…", "you MUST use this") and no clause that is not a trigger
+- [ ] Residency chosen on purpose — auto-triggered, invoked by name, or file-scoped (see `drafting-craft.md`)
 - [ ] `description` + `when_to_use` combined is under 1,536 chars
 - [ ] No dated model ID (`claude-*-20250101`) anywhere in frontmatter
 - [ ] Run `node scripts/validate-metadata.cjs` — must exit 0
@@ -40,6 +42,8 @@ Run before submitting to `ai-forge-judge`. Every item must pass.
 - [ ] Guidance form matches the observed failure type (see `baseline-probe.md`)
 - [ ] Instructions use direct commands (`Extract`, `Run`, `Validate` — not `you should`, `please`)
 - [ ] Every phase or step ends on a checkable completion criterion
+- [ ] Process/Tool skills name the entry point, exact paths, and output format the agent would otherwise guess
+- [ ] Multi-step skills state when NOT to run the full procedure, and the light path for the routine case
 - [ ] Every prohibition earns its form — explained reasoning was tried first
 - [ ] Every NEVER rule has all three parts: the rule, `**Instead:**`, `**Why:**`
 - [ ] No `<details>` blocks anywhere
@@ -54,10 +58,14 @@ Run before submitting to `ai-forge-judge`. Every item must pass.
 - [ ] Scripts handle error conditions — never return "I don't know" to Claude
 - [ ] No voodoo constants — every value is self-documenting
 - [ ] Forward slashes in all paths inside scripts
+- [ ] Every capability a script has — network, credentials, deleting files — is named in the description or `compatibility`
+- [ ] Dependencies a script installs or runs are pinned to a version
 
 ## 5. Quality
 
 - [ ] At least 3 eval cases persisted to `evals/evals.json` — **when the output is objectively verifiable**. Skills with subjective output (writing voice, visual design) are better judged qualitatively; forcing assertions onto them produces pass/fail with no ground truth
+- [ ] Passed once from the frozen skill directory alone, in a fresh context (`ai-forge-eval` reproduce check)
+- [ ] A skill copied or adapted from elsewhere has a provenance stamp (`scan-repo.cjs --stamp`)
 - [ ] Tested with at least one model other than the one used to write it
 - [ ] No time-sensitive information (versions, dates, URLs that rot)
 - [ ] Consistent terminology throughout — one term per concept, no synonyms
