@@ -1,6 +1,6 @@
 ---
 name: ai-forge-eval
-description: "Behavioral eval for skills and agents — whether the artifact actually changes model behavior, not just whether it scores well on a rubric. Use when verifying a skill or agent works in practice, or when tracking its performance across repeated runs to catch regressions. Triggers are test this skill, test this agent, eval this, does this skill work, behavioral eval, run eval, benchmark, benchmark this skill, track regression, verify outputs, does this agent work. Don't use for rubric-only scoring — that's ai-forge-judge."
+description: "Behavioral eval for skills and agents — whether the artifact actually changes model behavior, not just whether it scores well on a rubric. Use when verifying a skill or agent works in practice, or when tracking its performance across repeated runs to catch regressions. Triggers are test this skill, test this agent, does this skill work, behavioral eval, run eval, benchmark, track regression, verify outputs. Don't use for rubric-only scoring — that's ai-forge-judge."
 ---
 
 # AI Forge Eval
@@ -20,7 +20,7 @@ Check for `evals/evals.json` beside the artifact.
 - **Present** — load it and skip to Phase 2. Add cases if coverage is thin; never silently replace existing ones, or the trend breaks.
 - **Absent** — author it in Phase 1 and write it to `evals/evals.json` before spawning anything.
 
-A suite that lives only in this conversation cannot detect a regression next month. Persisting it is what makes the difference between an opinion and a test.
+A suite that lives only in this conversation cannot detect a regression next month.
 
 ---
 
@@ -51,7 +51,7 @@ For each eval, spawn the **with-artifact and baseline runs in the same message**
 **Baseline run**: depends on what is being measured.
 
 - **New artifact** — same eval prompt, no skill instruction, no agent context. Plain assistant response.
-- **Improving an existing artifact** — snapshot the current version first (`cp -r <path> <scratch>/snapshot/`), then point the baseline at the snapshot. "No artifact" is the wrong control when the question is whether the change helped; it measures the artifact's existence, not the edit.
+- **Improving an existing artifact** — snapshot the current version first (`cp -r <path> <scratch>/snapshot/`, `<scratch>` being a temp directory outside the repo), then point the baseline at the snapshot. "No artifact" is the wrong control when the question is whether the change helped; it measures the artifact's existence, not the edit.
 
 **MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm: same prompt, no instruction to use it.
 
@@ -65,7 +65,7 @@ Store per eval: `with_artifact` and `baseline` output text, plus `duration_ms`, 
 
 MANDATORY READ: [`agents/assayer.md`](agents/assayer.md)
 
-For each eval, invoke assayer on both outputs. Pass:
+For each eval, spawn a subagent with `agents/assayer.md` as its brief for each output (arbiter and refiner run the same way). No subagents on this host → grade inline and mark the result `⚠ self-graded`. Pass:
 
 ```text
 Output: <output text>
@@ -95,7 +95,7 @@ Before analyzing anything yourself, put the raw outputs in front of the user.
 
 Fill [`assets/eval-review.html`](assets/eval-review.html) — substitute `__ARTIFACT_NAME__` and `__EVAL_DATA__` (a JSON array of `{id, name, prompt, with_artifact, baseline, assertions}`) and write it beside the eval suite. Surface it with a file-delivery tool if available; otherwise give the user the path. Read the exported `feedback.json` when they're done.
 
-The model grading its own artifact's output is the weakest signal here — a human glance catches what no assertion was written to catch. Skip only if the user declines.
+The model grading its own artifact's output is the weakest signal here — a human glance catches what no assertion was written to catch. Skip only if the user declines. With no user present, write the file, do not wait, and report the review as pending.
 
 ---
 
@@ -143,7 +143,7 @@ Report recall and precision per split (train and held-out) plus the specific mis
 
 ## Benchmark mode
 
-Trigger when the user asks to benchmark, track regression, or gate on trend. Benchmark mode extends the five phases with repeated trials and a persisted trend store.
+Trigger when the user asks to benchmark, track regression, or gate on trend. Benchmark mode extends the phases with repeated trials and a persisted trend store.
 
 MANDATORY READ: [`references/benchmarking.md`](references/benchmarking.md) before running — trial protocol, aggregation formulas, gating thresholds, and the trial-results + `benchmark.json` schemas live there. Do NOT load it for a plain single-run eval.
 
@@ -159,10 +159,6 @@ MANDATORY READ: [`references/benchmarking.md`](references/benchmarking.md) befor
 - **NEVER spawn a trial's with_artifact and baseline runs sequentially**
   **Instead:** Both arms of each trial in the same message. In benchmark mode, all N trial-pairs for one eval go in one message; different evals may batch sequentially.
   **Why:** Spawning every eval's trials at once floods notifications and makes per-arrival `<usage>` capture unreliable.
-
-- **NEVER defer usage capture until other runs complete**
-  **Instead:** Read each notification's `<usage>` block (`duration_ms`, `subagent_tokens`) the moment it arrives.
-  **Why:** The `<usage>` data exists only at notification time and cannot be reconstructed afterward.
 
 - **NEVER report a single trial as a benchmark**
   **Instead:** Run at least N=3 trials so mean and std-dev are meaningful.

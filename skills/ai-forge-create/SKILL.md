@@ -1,17 +1,19 @@
 ---
 name: ai-forge-create
-description: "Create a new skill (SKILL.md), agent definition, or instruction file. Use when converting ad-hoc knowledge into a reusable skill, scaffolding an agent for Claude Code, GitHub Copilot, OpenAI Codex, or Google Gemini, or creating instruction files for glob-pattern matching. Don't use for updating existing artifacts — use ai-forge-update for that. Triggers are create a skill, write a skill, new skill, SKILL.md, build a skill, create an agent, new agent, scaffold an agent."
+description: "Create a new skill (SKILL.md), agent definition, or instruction file. Use when converting ad-hoc knowledge into a reusable skill, scaffolding an agent for Claude Code, GitHub Copilot, OpenAI Codex, or Google Gemini, or creating instruction files for glob-pattern matching. Don't use for updating existing artifacts — use ai-forge-update for that. Also use when the user describes a repeated workflow they want captured, even without the word skill. Triggers are create a skill, new skill, SKILL.md, create an agent, scaffold an agent."
 ---
 
 # AI Forge Create
 
 Write skills and agents that score ≥B on ai-forge-judge out of the box. Every section must earn its tokens.
 
+**Light path.** An instruction file, or a skill of under about 30 lines → Phase 0, Phase 3, the validator, Phase 4. Skip 1b, 5, and 6. The full path costs one or two probe subagents, a judge and apply loop, and an optional eval.
+
 ---
 
 ## Phase 0 — Dedup
 
-Before anything else, check whether this already exists. Glob the platform roots listed in [`ai-forge-audit`](../ai-forge-audit/SKILL.md) Phase 1 and compare names and descriptions against the request.
+Before anything else, check whether this already exists. Glob `skills/*/SKILL.md` and `agents/*` under each platform root (`.claude`, `.github`, `.codex`, `.gemini`, `.agents`) and compare names and descriptions against the request.
 
 - **Strong match** (same domain and overlapping triggers) — surface it and stop: "`<name>` already covers this. Options — (u)pdate it via ai-forge-update, (c)reate anyway with a narrower scope, or (q)uit." An explicit "create a skill" request plus a strong match is a reason to challenge, not to comply.
 - **Partial match** — name it, then continue; the new artifact must state how it differs in its own description.
@@ -96,8 +98,7 @@ A Process or Tool draft needs an **execution surface** and a **complexity contra
 - **Counteract under-triggering** — the common failure is a skill that never fires, not one that fires too often. Widen the *conditions*: "Use whenever the user mentions X, even if they don't ask for Y by name." Pair it with a negative trigger so the extra reach stays bounded. Never bid ("you MUST use this")
 - **Describe triggers, not the workflow** — a description that narrates the steps gets acted on directly and the agent skips the body. State the conditions under which to load it; the body states what to do
 - **`when_to_use` is optional overflow, not a second description** — Claude Code truncates `description` + `when_to_use` combined at **1,536 chars** in the skill listing, so anything past that is silently cut. Keep the load-bearing triggers in `description`
-- **Single-line value** — NEVER use YAML multiline (`|` or `>`)
-- **No colons** — rephrase "X: Y" as "X — Y" or "X (Y)"; unescaped colons break frontmatter
+- **Single-line value**, no bare `key: value` shape inside it — the validator rejects both
 - **No XML angle brackets** (`<`, `>`) anywhere in frontmatter — enables prompt injection
 - **Third-person imperative only** — "Creates…", "Analyzes…", not "I can…", "You can…", or "Helps with…"; first/second-person breaks discovery
 - **Negative triggers** — include "Don't use for [anti-scenario]" to prevent mis-activation on adjacent tasks
@@ -159,10 +160,6 @@ Recommended for Process and Tool pattern artifacts, and any artifact whose outpu
 ---
 
 ## NEVER
-
-- **NEVER write a section that restates Claude defaults** ("write clean code", "handle errors", "be helpful")
-  **Instead:** Ask: "Would Claude do this without being told?" If yes, delete it.
-  **Why:** Default restatements dilute expert signal and train authors that padding is acceptable.
 
 - **NEVER add a NEVER rule without WHY and INSTEAD**
   **Instead:** Complete the three-part format before moving on.

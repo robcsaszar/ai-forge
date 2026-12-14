@@ -1,6 +1,6 @@
 ---
 name: ai-forge-apply
-description: "HITL (Human-In-The-Loop) application of a numbered list one item at a time — status board upfront, per-item approve/skip, approve-all mode, one optional commit at the end. Use when stepping through ai-forge-judge findings or any numbered changes. Triggers are apply these, go through each one, apply improvements, commit when done. Don't use for bulk refactors, one-shot changes, or changes that don't need per-item review."
+description: "HITL (Human-In-The-Loop) application of a numbered list of changes, one item at a time, each approved by the user. Use when stepping through ai-forge-judge findings or any numbered changes that need per-item review. Triggers are apply these, go through each one, step through the findings, apply improvements. Don't use for bulk refactors, one-shot changes, or changes that don't need per-item review."
 ---
 
 # AI Forge Apply (HITL)
@@ -13,9 +13,9 @@ Throw the lasso, pull it tight, move to the next. One change at a time, one appr
 
 ### 1. Read the list
 
-Parse the numbered improvement list from context. If there are multiple lists or it's unclear which to apply, ask once before starting — not mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
+Parse the numbered improvement list from context — the latest judge report or the list the user gave. A single item needs no board: announce it, apply it, show the change, ask. If there are multiple lists or it's unclear which to apply, ask once before starting — not mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
 
-If improvements reference specific files, verify they still exist and haven't changed substantially since the evaluation. If a target file is missing or heavily modified, ask on its own turn, before the git questions and the board: "⚠ Target may be stale — <file> has changed since evaluation. Items may not apply cleanly. (c)ontinue / (Q)uit?"
+If improvements reference specific files, verify they still exist and haven't changed substantially since the evaluation — a target is stale when it is missing, or its last commit or modification time is later than the report. If a target file is missing or heavily modified, ask on its own turn, before the git questions and the board: "⚠ Target may be stale — <file> has changed since evaluation. Items may not apply cleanly. (c)ontinue / (Q)uit?"
 
 If ALL items reference stale or missing targets, skip the board entirely: "⚠ All targets stale — re-run the evaluation against the current state rather than forcing through outdated findings." Then stop.
 
@@ -32,6 +32,8 @@ Display the full status board upfront: all items with `[ ]` markers. Symbols: `[
 ```text
 (A)pprove all / (s)tart?
 ```
+
+`Q` here stops with nothing applied.
 
 ### 2. Apply each one
 
@@ -92,7 +94,7 @@ When all items are processed, show the final board and a one-liner: `HITL comple
 
 ### Before the board
 
-Check git status. If uncommitted changes exist, warn and wait — this is the whole turn:
+Check `git status --porcelain`. If uncommitted changes exist, warn and wait — this is the whole turn:
 
 ```text
 ⚠ Uncommitted changes detected. (s)tash / (c)ontinue / (Q)uit?
@@ -118,19 +120,15 @@ All changes applied. Commit? (y)es / (n)o — leave staged
 
 On `y`: stage and commit once. Message format: the repo's commit convention when it has one (its `AGENTS.md` or a commit-message hook) — otherwise `[-] <summary of all applied changes>` — use ticket number from branch name if available.
 
-On `n`: leave changes staged but uncommitted.
+On `n`: stage the changed files and leave them uncommitted.
 
 **NEVER push automatically.** The human decides when to push.
 
 ## NEVER
 
-- **NEVER commit unless git mode was explicitly opted into** — the default is no git operations; committing without explicit opt-in violates user trust and creates unwanted history.
-- **NEVER commit after each individual item** — bundle all approved changes into one commit after the full loop completes; per-item commits create noisy git history and force the user to squash later.
-- **NEVER commit or push on a non-`ai/*` branch** unless the repo's convention puts AI work on the default branch (see `references/git.md`) — otherwise AI-related changes go on a dedicated `ai/*` branch to keep work branches clean.
-- **NEVER assume an existing ai/* branch is relevant** — `ai/refine-codebase-skills` is not the right branch for unrelated agent changes; always check relevance before committing there.
 - **NEVER apply two improvements in one change** — if both items touch the same code, the user loses the ability to approve them independently, which defeats the purpose of the loop.
 - **NEVER put two prompts in one turn** — the uncommitted-changes warning, the git opt-in, the branch question and `(A)/(s)` are four turns, not one line; a human faced with two prompts encodes two answers in one reply ("n A") and the skill has no defined parse for that. One decision per message; the next prompt waits for the answer.
 - **NEVER ask clarifying questions about an improvement's intent mid-loop** — ambiguities must be resolved in step 1 before the first item.
 - **NEVER let a revision loop run silently past 3 attempts** — a stuck item means the improvement is under-specified, not that the agent needs to try harder.
-- **NEVER offer accept-all (`A`) before the status board has been shown** — the status board IS the plan review; once the user has seen all items listed, offering approve-all at the board level or from item #2 onwards is acceptable.
+- **NEVER offer accept-all (`A`) before the status board has been shown** — the board is the plan review; after it, `A` is offered at the board and at every item.
 - **NEVER treat lowercase `q` as a quit signal** — only uppercase `Q` quits; lowercase `q` is keyboard-adjacent to `a` and falls through to the unknown-input stop signal.
