@@ -1,6 +1,6 @@
 ---
 name: ai-forge-judge
-description: "Evaluate any LLM prompt (SKILL.md, agent definition, system prompts, instruction files) for quality — grouped dimensional scoring with letter grade and step-through-ready numbered improvements list. Triggers are judge/review/audit/score/evaluate this skill or prompt, grade this agent. Don't use for behavioral testing — that's ai-forge-eval."
+description: "Evaluate any LLM prompt (SKILL.md, agent definition, system prompt, CLAUDE.md, instruction file) for quality against a rubric. Triggers are judge/score/rate/grade/evaluate/critique this skill, agent, or prompt, prompt quality, rubric. Don't use for behavioral testing — that's ai-forge-eval."
 ---
 
 # AI Forge Judge
@@ -94,8 +94,7 @@ Step 0 selects the groups. Read a group's reference only when Step 0 selects tha
 Read the target and identify which groups apply:
 
 ```text
-[ ] Is it a SKILL.md file?              → Score U + S. Do NOT load agent-dimensions.md or bash-dimensions.md.
-MANDATORY: Load agentskills spec from references/agentskills-spec.md before scoring S1.
+[ ] Is it a SKILL.md file?              → Score U + S; load references/agentskills-spec.md before S1. Do NOT load agent-dimensions.md or bash-dimensions.md.
 [ ] Is it an agent definition (.agent.md)? → Score U + C. Do NOT load skill-dimensions.md.
 [ ] Is it a system prompt / CLAUDE.md?  → Score U + C. Do NOT load skill-dimensions.md.
 [ ] Does it contain bash/shell rules?   → Also score B. Load bash-dimensions.md.
@@ -127,7 +126,9 @@ If a section's classification is ambiguous (could be E or A), default to A. Neve
 
 ### Step 2: Structure Analysis
 
-Note prompt type(s), applicable groups, length, reference files, and loading/trigger mechanisms.
+Note prompt type(s), applicable groups, length, reference files, and loading/trigger mechanisms. Measure, do not estimate: `find <target dir> -type f` for the bundle, `wc -l` and `wc -w` for the body, the character count of `description`, and whether `name` equals the directory name.
+
+**Grade only.** When the caller wants a grade and no report, run Steps 0–4 and return the grade line and the Numbered Improvements. A full run reads the target, its bundle listing, and the references for its groups plus the report template and failure patterns — five files for a SKILL.md.
 
 ### Step 3: Score Each Applicable Dimension
 

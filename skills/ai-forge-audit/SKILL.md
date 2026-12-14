@@ -1,6 +1,6 @@
 ---
 name: ai-forge-audit
-description: "Batch-evaluate all skills and agents in the repo — roster coherence, same-job conflicts, stale repo references, undeclared capabilities, standing token tax — then grade each with ai-forge-judge and render one consolidated report sorted worst first so effort is directed correctly. Use when reviewing overall skill/agent quality, onboarding a repo that already has skills, finding where to invest improvement effort, or after bulk changes. Triggers are audit all skills, grade report, skill health check, where to focus, audit agents, stale skills, skill token budget, skill conflicts, skill security scan. Don't use for a single artifact — that's ai-forge-judge."
+description: "Checks every skill and agent in a repo as one roster — same-job conflicts, stale repo references, undeclared capabilities, standing token tax — and grades each one. Use when reviewing overall skill/agent quality, onboarding a repo that already has skills, finding where to invest improvement effort, or after bulk changes. Triggers are audit all skills, grade report, skill health check, where to focus, audit agents, stale skills, skill token budget, skill conflicts, skill security scan. Don't use for a single artifact — that's ai-forge-judge."
 compatibility: "Needs node. Staleness checks run read-only git commands. No network access."
 ---
 
@@ -16,14 +16,14 @@ Requires the `ai-forge-judge` skill. If it is not available in this environment 
 
 ### Phase 0 — Deterministic checks
 
-Run both from the repo root before grading anything — they cost no model call; `scripts/` is this skill's own directory. Omit `--roots` to scan every `.<vendor>/skills` directory in the repo; add `--include-user` when a user-level install may shadow a project skill.
+Run both from the repo root before grading anything — they cost no model call. `<skill-dir>` is this skill's directory (`.claude/skills/ai-forge-audit` in a Claude install). Omit `--roots` to scan every `.<vendor>/skills` directory in the repo; add `--include-user` when a user-level install may shadow a project skill.
 
 ```sh
-node scripts/check-ecosystem.cjs
-node scripts/scan-repo.cjs
+node <skill-dir>/scripts/check-ecosystem.cjs
+node <skill-dir>/scripts/scan-repo.cjs
 ```
 
-**MANDATORY — READ [`references/repo-scan.md`](references/repo-scan.md)** for the finding-to-action table, the sidecar layout, and the same-job confirmation step.
+**MANDATORY — READ [`references/repo-scan.md`](references/repo-scan.md)** for the finding-to-action table, the sidecar layout, and the same-job confirmation step. Do NOT load [`references/ci-and-hooks.md`](references/ci-and-hooks.md) unless the user asks to wire CI, pre-commit, or the usage log.
 
 Both scripts are local: no network access. `check-ecosystem.cjs` only reads. `scan-repo.cjs` reads the roots, runs read-only `git` commands, and writes under `.ai-forge/` only for `--init`, `--stamp`, and `--retire`.
 
@@ -31,7 +31,7 @@ Both scripts are local: no network access. `check-ecosystem.cjs` only reads. `sc
 
 These are properties of the roster and the repo, not of any single artifact. Eight skills can each score an A while two of them do the same job, a third cites a file renamed last month, and a fourth ships a script that posts to a URL its description never mentions.
 
-- **`staleness.compared` is false** — there is no baseline. Say so in the report. When the user asked to onboard, or agrees, run `node scripts/scan-repo.cjs --init`, render the `triage` list, and stop: grading an unknown roster of legacy skills comes after the user picks where to start.
+- **`staleness.compared` is false** — there is no baseline. Say so in the report. When the user asked to onboard, or agrees, run `node <skill-dir>/scripts/scan-repo.cjs --init`, render the `triage` list, and stop: grading an unknown roster of legacy skills comes after the user picks where to start.
 - **`same_job_candidates` is non-empty** — confirm the ten highest-scoring pairs by reading both bodies, per the reference. Report only confirmed pairs as `same_job`.
 - **`undeclared_capability` or `remote_bootstrap`** — add "run `ai-forge-recap`" to that artifact's row: a pattern scan sees what a bundle can do, not whether that matches its stated intent.
 
@@ -66,9 +66,11 @@ If zero artifacts found across all roots: output "No skills or agents found." an
 
 ### Phase 2 — Evaluate
 
+If N > 10: output "About to run N evaluations — this may take several minutes. Proceed? (y/n)" and stop if denied. With no user present, proceed and say so in the report.
+
 For each discovered artifact, sequentially (do not parallelize — parallel evaluation risks context overflow and makes progress unreadable):
 
-1. Invoke `ai-forge-judge` on it.
+1. Invoke `ai-forge-judge` on it. Its report arrives in the reply; answer its closing step-through prompt with no.
 2. From the judge output, extract and record:
    - Artifact name
    - Type (Skill / Agent)
@@ -84,13 +86,11 @@ Emit a one-line status per artifact as each evaluation completes:
 ✓ ai-forge-apply      C  (74/120, 62%)  [Skill]
 ```
 
-If N > 10: output "About to run N evaluations — this may take several minutes. Proceed? (y/n)" and stop if denied.
-
-If an artifact's judge run errors: record `ERR` and the error message; continue to the next. Do not abort.
+If an artifact's judge run errors: record `ERR` and the error message; continue to the next. Do not abort — one failed run must not discard the results already collected.
 
 ### Phase 3 — Render Report
 
-Sort results by grade ascending: F → D → C → B → A. Worst grades appear first.
+Sort results by grade ascending: F → D → C → B → A, never by name — the report's job is to surface where effort is needed most.
 
 Split artifacts into two groups:
 
@@ -181,11 +181,3 @@ If nothing was skipped: omit the "Skipped" section.
 - **NEVER recommend deleting a `never_opened` skill, or text no run has read**
   **Instead:** Recommend a change in how it loads — a file-scoped rule, `paths:`, or manual invocation — and measure again.
   **Why:** Text that never entered an agent's context is unmeasured, not useless. Pruning it removes knowledge on zero evidence; keeping it resident on zero evidence is the same mistake in the other direction.
-
-- **NEVER sort by name or alphabetically**
-  **Instead:** Sort by grade ascending (F first, A last) within each section.
-  **Why:** Alphabetical sort buries the worst artifacts; the report's job is to surface where effort is needed most.
-
-- **NEVER abort the audit when a single artifact errors**
-  **Instead:** Record `ERR` for that artifact and continue to the next.
-  **Why:** A failed judge run on one artifact should not discard results already collected for others.

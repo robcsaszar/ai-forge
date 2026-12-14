@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [0.10.1] - 2026-12-14
+
+### Changed
+
+- `ai-forge-audit`, `ai-forge-eval`, `ai-forge-judge`, `ai-forge-create`, `ai-forge-update`, `ai-forge-review`, `ai-forge-apply`: each states when the full procedure is not needed, the short route, and the cost of the full route.
+- `ai-forge-audit`, `ai-forge-judge`, `ai-forge-update`, `ai-forge-review`, `ai-forge-recap`, `ai-forge-apply`: descriptions state trigger conditions and name the sibling skills they are not for.
+- `ai-forge-audit`: script commands use a path that works from the repo root; the over-ten-artifacts prompt has a default for a run with no user; CI, pre-commit, and usage-log wiring moved from `references/repo-scan.md` to `references/ci-and-hooks.md`, loaded on request.
+- `ai-forge-judge`: Step 0 is the only place that selects which dimension references to read; Step 2 names the commands that measure a bundle; a grade-only route.
+- `ai-forge-eval`: says how the assayer, arbiter, and refiner are run, what to do on a host with no subagents, and what to do with no user present.
+- `ai-forge-recap`: resolves a bare name to a file under each platform root; has a completion check; an undeclared capability is Significant drift in the verdict criteria too.
+- `ai-forge-review`: the model table and the persona paragraph no longer name versions or a costume; section 8a is in the scope table and the section list.
+- NEVER rules that repeated a phase line were folded into that phase in `ai-forge-audit`, `ai-forge-eval`, `ai-forge-create`, `ai-forge-update`, and `ai-forge-apply`.
+
+### Fixed
+
+- `ai-forge-apply`: the stale-target question is its own turn; a skipped, obsolete, or quit item leaves no edit behind; `Q` at the board stops with nothing applied.
+- `ai-forge-update`: the eval re-run rule is stated once; the zero-changes prompt no longer offers "quit without saving".
+
 ## [0.10.0] - 2026-12-14
 
 ### Added
@@ -123,6 +141,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [0.5.0] - 2026-07-10
 
+[0.10.1]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.10.1
 [0.10.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.10.0
 [0.9.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.9.0
 [0.8.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.8.0

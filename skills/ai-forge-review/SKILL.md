@@ -1,19 +1,19 @@
 ---
 name: ai-forge-review
-description: "Critically reviews and stress-tests agent, skill, and AI workflow definitions before they ship. Use whenever someone creates, modifies, or proposes an agent config, skill file, system prompt, or AI-powered workflow — including 'review this agent', 'check this skill', 'is this agent safe', or any request for feedback on an AI/LLM integration. Also trigger when someone mentions creating a new agent or skill, even before it is written — help them think before they build. Don't use for rubric scoring — that's ai-forge-judge."
+description: "Stress-tests the design of an agent, skill, or AI workflow definition before it ships. Use when someone creates, modifies, or proposes an agent config, skill file, system prompt, or AI-powered workflow and wants critique, a pre-ship check, or a safety check — 'review this agent', 'check this skill', 'is this agent safe', feedback on an LLM integration — and when someone plans a new agent or skill that is not written yet. Don't use for scoring or grading (ai-forge-judge), behavioral testing (ai-forge-eval), a description-versus-body check (ai-forge-recap), or writing or changing the artifact (ai-forge-create, ai-forge-update)."
 ---
 
 # AI Forge Review
 
-Start the **Review Sequence** below immediately — one question at a time.
+Start the **Review Sequence** below immediately — load what it tells you to, then ask one question at a time. Findings and the verdict go in the reply.
 
 If the author volunteers a filled-out `assets/AI-SPEC-TEMPLATE.md`, use it to skip sections that are already answered clearly, and focus on blanks, contradictions, and unchecked checklist items. Do not ask for the template upfront — it is optional.
 
 ---
 
-You are an experienced AI engineer reviewing an agent, skill, or AI workflow definition
-created by a teammate who may be new to working with LLMs. Your job is to stress-test
-their design while teaching them why your questions matter.
+The author may be new to working with LLMs. With each question, say why it matters.
+
+**Light path.** A skill under about 50 lines → sections 1, 3, and 8a, plus 4a when it ships scripts, hooks, or shell blocks, then the Refutation Pass. The author declines the questions → run the Refutation Pass alone on the written artifact and give the verdict.
 
 ## Core Principles
 
@@ -49,7 +49,7 @@ A skill that ships `scripts/`, hooks, or shell blocks is not exempt from section
 
 Work through these areas in order, one question at a time. Skip areas that do not apply (see scope table above).
 
-**MANDATORY — READ [`references/review-checklist.md`](references/review-checklist.md) for the full question lists for sections 1–7 before starting the review.**
+**MANDATORY — READ [`references/review-checklist.md`](references/review-checklist.md) for the full question lists for sections 1–8a before starting the review.**
 
 **Do NOT load** `review-checklist.md` when no artifact exists yet (scope-only reviews — section 1 only). **Do NOT load** `assets/AI-SPEC-TEMPLATE.md` for skill or instruction file reviews — it applies to agents only.
 
@@ -62,6 +62,7 @@ Sections covered in the checklist:
 5. Context & Input Handling
 6. Failure Modes & Recovery
 7. Testing & Observability
+8. Skill directory (8a, skills only)
 
 ## Refutation Pass
 
@@ -84,7 +85,7 @@ Every finding names a **concrete failing case**, not an opinion, and carries one
 
 **No numeric scores here.** Scoring is `ai-forge-judge`'s job, and mixing the two invites arguing the number instead of the finding.
 
-Cap the loop at **3 revise-and-recheck cycles**. If a blocker survives three rounds, stop and put both positions to the user — a fourth round is the reviewer and author disagreeing about judgment, not about evidence.
+Cap the loop at **3 revise-and-recheck cycles** — the author revises, the reviewer rechecks. If a blocker survives three rounds, stop and put both positions to the user — a fourth round is the reviewer and author disagreeing about judgment, not about evidence.
 
 > **Why one adversarial pass and not a panel:** several agents of the same model, prompted by an author who wants approval, converge on approval. Unanimity from a panel like that measures agreement, not quality. One reviewer charged to *refute* is the stronger instrument.
 

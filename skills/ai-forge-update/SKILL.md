@@ -1,11 +1,13 @@
 ---
 name: ai-forge-update
-description: "Updates an existing SKILL.md or agent definition — structured recap, drift detection, change elicitation with conflict checking, per-item application with approval, and post-change quality gate. Use when an existing skill or agent needs revision, modification, or improvement. Don't use for creating new artifacts — use ai-forge-create for that. Triggers are update/modify/revise/change this skill, edit SKILL.md, improve a skill, update this agent."
+description: "Updates an existing SKILL.md or agent definition. Use when an existing skill or agent needs revision, modification, or improvement, when an audit reports a stale reference, an undeclared capability, or a same-job conflict in it, or when it is ported to another platform (the port is written as a new file). Don't use for creating new artifacts (ai-forge-create), or for only reporting on one — scoring (ai-forge-judge), drift (ai-forge-recap), behavior (ai-forge-eval). Triggers are update/modify/revise/change this skill, edit SKILL.md, improve a skill, update this agent."
 ---
 
 # AI Forge Update
 
 Understand before touching. Confirm before applying. Judge what you've done.
+
+**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap without its confirm prompt, apply it, Phase 3 once; skip the elicitation loop and its reference. The full path costs an apply loop, a judge run, and a second apply loop.
 
 ---
 
@@ -65,7 +67,7 @@ On `(n)`: ask what's incorrect, revise the recap, and re-confirm before proceedi
 
 **Goal**: A numbered change list that is specific, unambiguous, and consistent with the existing artifact. Do not touch the file until the list is confirmed.
 
-**Read the evidence first.** If `evals/` results, `.ai-forge/benchmarks/` or `.ai-forge/history/` entries, or run transcripts exist for this artifact, read them before asking what to change. When `ai-forge-audit` is installed and the repo has `.ai-forge/baseline.json`, run `node <ai-forge-audit dir>/scripts/scan-repo.cjs` from the repo root and load every finding that names this artifact as a draft change — a stale path or an undeclared capability is a change the user should not have to remember. Observed friction beats recalled friction — what a user remembers going wrong and what actually went wrong routinely differ, and only one of them is in the transcript.
+**Read the evidence first.** If `evals/` results, `.ai-forge/benchmarks/` or `.ai-forge/history/` entries, or run transcripts exist for this artifact, read them before asking what to change. When `ai-forge-audit` is installed and the repo has `.ai-forge/baseline.json`, run `node <skills root>/ai-forge-audit/scripts/scan-repo.cjs` from the repo root (it reads that baseline) and load every finding that names this artifact as a draft change — a stale path or an undeclared capability is a change the user should not have to remember. Observed friction beats recalled friction — what a user remembers going wrong and what actually went wrong routinely differ, and only one of them is in the transcript.
 
 **MANDATORY — READ [`references/iteration-guide.md`](references/iteration-guide.md)** before eliciting: how to size the change (iterate vs redesign), and how to translate a reported symptom into an actual edit.
 
@@ -115,7 +117,7 @@ After each response, produce:
 
 Loop does not advance on ambiguity. Every item in the confirmed list must be independently actionable.
 
-**One behavior per iteration.** Changing three things and re-running tells you the aggregate moved, not which change moved it. Re-run the artifact's `evals/` suite after every change and treat a failure as a regression.
+**One behavior per iteration.** Changing three things and re-running tells you the aggregate moved, not which change moved it. When the artifact has an `evals/` suite, re-run it after each behavior change and treat a failure as a regression; a list of independent wording fixes may run once, after Phase 3.
 
 ---
 
@@ -146,7 +148,7 @@ If apply applied zero findings (every item skipped or marked obsolete), surface:
 No judge findings applied — (a)ccept current grade / (r)evise scope / (q)uit
 ```
 
-On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft.
+On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft. The judge grades the text, not the behavior: applied findings count as a change for the eval re-run above.
 
 If apply stalls on an item (same rejection after 3 revisions), surface:
 
@@ -182,16 +184,12 @@ Print a one-block close-out:
   **Instead:** Run all four checks every iteration, even for simple-sounding requests.
   **Why:** "Add a NEVER rule" sounds trivial but frequently introduces rule conflicts.
 
-- **NEVER use ai-forge-apply in Phase 1**
-  **Instead:** Phase 1 is elicitation only. Use ai-forge-apply in Phase 2 for application.
-  **Why:** Mixing elicitation and application in the same phase confuses which loop the user is in.
-
 - **NEVER skip Phase 3 (ai-forge-judge) after applying changes**
   **Instead:** Always judge the modified artifact before presenting for final approval.
   **Why:** A change that looks correct can silently drop quality below grade.
 
 - **NEVER proceed to Phase 3 if apply applied zero changes**
-  **Instead:** Show the final board and offer `(r)evise change list / (q)uit without saving`.
+  **Instead:** Show the final board and offer `(r)evise change list / (q)uit`.
   **Why:** Judging an unchanged file produces the same grade as before.
 
 - **NEVER apply Phase 2 changes outside ai-forge-apply**

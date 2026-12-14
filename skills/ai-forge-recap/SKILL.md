@@ -1,6 +1,6 @@
 ---
 name: ai-forge-recap
-description: "Report what a skill or agent actually does versus what its description claims — drift, undeclared behaviors, verdict. Use before updating a skill or agent, or when a description is suspected of being out of date. Triggers are recap [skill], what does [skill] do, audit [skill] description, summarize [skill]. Don't use for rewriting the artifact — that's ai-forge-update."
+description: "Report what one skill, agent, or instruction file actually does versus what its description claims, bundled scripts included. Use before updating a skill or agent, when a description is suspected of being out of date, or when an audit flags an undeclared capability. Triggers are recap [skill], what does [skill] do, is this description accurate, summarize [skill]. Don't use for rewriting the artifact (ai-forge-update), scoring its quality (ai-forge-judge), or checking a whole roster (ai-forge-audit)."
 ---
 
 # AI Forge Recap
@@ -68,6 +68,8 @@ Also scan for **undeclared behaviors**: things the body does that the descriptio
 **Verdict:** Aligned / Minor drift / Significant drift
 ```
 
+Done when each of the four claims has a line and every section holds a finding or its "none" value.
+
 ---
 
 ## Post-Recap Actions
@@ -75,7 +77,7 @@ Also scan for **undeclared behaviors**: things the body does that the descriptio
 After writing the recap block, classify the findings into two buckets:
 
 - **Frontmatter drift**: discrepancies in the `name` or `description` fields
-- **Body drift**: behavioral discrepancies or undeclared behaviors
+- **Body drift**: behavioral discrepancies, undeclared behaviors or capabilities, and notes such as Orphan References
 
 If neither bucket has findings, output "No drift found." and stop — do not show the action menu. With no user present, print the recap and stop.
 

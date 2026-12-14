@@ -1,4 +1,4 @@
-# Review Checklist — Sections 1–7
+# Review Checklist — Sections 1–8a
 
 Detailed questions for the Review Sequence. Work through in order, one question at a time. Skip sections that don't apply per the scope table in SKILL.md.
 
