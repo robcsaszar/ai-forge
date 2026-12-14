@@ -38,7 +38,8 @@ assertions, comparable across every future change.
         "Output includes a Phase 1 recap header",
         "No NEVER rule is missing a Why clause"
       ],
-      "runs": 1
+      "runs": 1,
+      "co_load": ["other-skill"]
     }
   ],
   "triggers": {
@@ -55,6 +56,7 @@ assertions, comparable across every future change.
 | `baseline_failure` | The seam to `ai-forge-create` Phase 1b. Empty only when no probe was run |
 | `expectations` | Checkable, specific, falsifiable. Grading uses exactly `text`, `passed`, `evidence` |
 | `runs` | Default 1; use 3 for discipline skills where compliance is the thing being tested |
+| `co_load` | Optional. Other skills made available to the run, for a same-job pair — see `measurement.md` › Co-load case |
 | `triggers` | The trigger-eval set. Optional but strongly preferred — see below |
 
 On a later run, load this file rather than authoring fresh cases. Add cases; don't silently

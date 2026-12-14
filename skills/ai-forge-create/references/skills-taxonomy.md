@@ -23,7 +23,8 @@ Place files in the correct spec directory — never at the skill root:
 | Executable scripts (.js, .mjs, .cjs, .sh) | `scripts/` |
 | Static data files, templates, JSON schemas | `assets/` |
 | Eval suites and their fixtures | `evals/` |
-| Benchmark trend baselines (committed) | `benchmarks/` |
+
+Benchmark results, run history, baselines, and provenance stamps are not part of the skill. They live in the repo's `.ai-forge/` sidecar, so the skill directory stays portable and a copy of it carries no state from another repo.
 
 Placing executable code or data files at the skill root is a spec violation. The skill root contains only `SKILL.md`.
 

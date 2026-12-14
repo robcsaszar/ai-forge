@@ -8,6 +8,7 @@ Sizing a change and translating symptoms into edits. Loaded in Phase 1.
 - [Signal to fix](#signal-to-fix)
 - [One behavior per iteration](#one-behavior-per-iteration)
 - [Don't overfit](#dont-overfit)
+- [Leave expert content alone](#leave-expert-content-alone)
 
 ## Iterate or redesign
 
@@ -40,6 +41,11 @@ When the user describes a symptom rather than a change, translate it:
 | Fails on edge cases | Add validation and error handling |
 | Takes too many turns | Consolidate steps |
 | Agent does work that produces nothing useful | Cut the instruction causing it |
+| Passes when told to use it, rarely loads on its own | Change the description or the residency tier — not the body |
+| Passed without the artifact being read | Nothing yet. The run is unmeasured: fix loading, re-run, then decide |
+| Helps hard cases, hurts simple ones | Add the applicability boundary and a light path |
+| Its rules vanish when another skill is loaded | Same-job conflict — see `conflict-resolution.md` |
+| Cites a path, flag, or symbol that changed | Update exactly the cited lines |
 
 The fifth row is the one authors resist. When an agent follows an instruction precisely and the
 result is still wrong, the instruction is wrong. Re-reading the transcript to confirm the model
@@ -63,3 +69,13 @@ distribution.
 When an issue resists a direct fix, try a different framing or metaphor rather than stacking
 another constraint onto the one that isn't working. Piling on specificity is how a general
 artifact becomes a lookup table for three cases.
+
+## Leave expert content alone
+
+Limit each change to what a transcript, an eval result, a scan finding, or the user's request
+names. Leave the rest byte-identical — including sentences that read awkwardly.
+
+Rewriting without run feedback pulls the text toward what the model would have written anyway.
+Over repeated rounds it is the non-obvious knowledge that disappears: the prose improves and the
+pass rate falls. A stale path or flag gets the same treatment in miniature — change exactly the
+cited lines, because a broad rewrite around them deletes guidance that is still valid.

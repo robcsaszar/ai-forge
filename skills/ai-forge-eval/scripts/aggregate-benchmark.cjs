@@ -4,17 +4,28 @@
  * Usage:
  *   node scripts/aggregate-benchmark.cjs --trials <trials.json> --artifact <path>
  *     [--prior <benchmark.json>] [--min-pass-rate 0.8] [--max-flaky-std 0.2]
- *     [--max-regression 0.1]
+ *     [--max-regression 0.1] [--stage screen|confirm] [--state <dir>]
+ *     [--retire-utility 0.35]
  *
  * Reads a trial-results JSON (schema in references/benchmarking.md), computes per-eval
- * mean/std-dev per arm, flaky flags, deltas vs a prior run (guarded by artifact hash),
- * and a gate verdict. Prints the new benchmark.json payload to stdout.
+ * mean/std-dev per arm, flaky flags, whether the artifact was read at all (bypass),
+ * deltas vs a prior run (guarded by artifact hash), and a gate verdict. Prints the new
+ * benchmark.json payload to stdout.
  *
- * Exits 0 on success (payload to stdout), 1 on failure (errors to stderr). Zero dependencies.
+ * --stage screen   needs 2 trials per arm; gates on net gain and no degraded eval only.
+ * --stage confirm  needs 3 trials per arm; adds the net-gain rule to the full gate.
+ * --state <dir>    reads the prior run from <dir>/benchmarks/<artifact>.json when --prior
+ *                  is absent, then writes the payload there and appends the run to
+ *                  <dir>/history/<artifact>.json with the lifecycle roll-up.
+ *
+ * Exits 0 on success (payload to stdout), 1 on failure (errors to stderr), 2 on an
+ * invalid --stage. Zero dependencies.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const fs = require('fs');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const path = require('path');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const crypto = require('crypto');
 
@@ -30,7 +41,14 @@ function numArg(flag, fallback) {
 
 const trialsPath = arg('--trials');
 const artifactPath = arg('--artifact');
-const priorPath = arg('--prior');
+const stateDir = arg('--state');
+const STAGE = arg('--stage');
+const RETIRE_UTILITY = numArg('--retire-utility', 0.35);
+if (STAGE !== null && STAGE !== 'screen' && STAGE !== 'confirm') {
+  process.stderr.write(`ARGUMENT ERROR: --stage must be 'screen' or 'confirm' — got '${STAGE}'.\n`);
+  process.exit(2);
+}
+const STAGE_TRIALS = { screen: 2, confirm: 3 }[STAGE] ?? 0;
 const MIN_PASS_RATE = numArg('--min-pass-rate', 0.8);
 const MAX_FLAKY_STD = numArg('--max-flaky-std', 0.2);
 const MAX_REGRESSION = numArg('--max-regression', 0.1);
@@ -73,6 +91,10 @@ try {
 }
 const artifactHash = `sha256:${crypto.createHash('sha256').update(artifactContent).digest('hex')}`;
 
+const artifactSlug = String(trials.artifact ?? 'artifact').replace(/[^A-Za-z0-9._-]/g, '-');
+const priorPath = arg('--prior') ?? (stateDir ? path.join(stateDir, 'benchmarks', `${artifactSlug}.json`) : null);
+const historyPath = stateDir ? path.join(stateDir, 'history', `${artifactSlug}.json`) : null;
+
 let prior = null;
 if (priorPath && fs.existsSync(priorPath)) {
   prior = readJson(priorPath, 'PRIOR');
@@ -91,6 +113,12 @@ function stats(nums) {
 }
 const round = (n, p = 3) => (n === null ? null : Number(n.toFixed(p)));
 
+function readRate(armTrials) {
+  const known = armTrials.filter(t => typeof t.skill_read === 'boolean');
+  if (known.length === 0) return null;
+  return round(known.filter(t => t.skill_read).length / known.length);
+}
+
 function armStats(armTrials) {
   const pr = stats(armTrials.map(t => t.pass_rate));
   const tok = stats(armTrials.map(t => t.tokens));
@@ -100,6 +128,7 @@ function armStats(armTrials) {
     pass_rate_std: round(pr.std),
     tokens_mean: round(tok.mean, 0),
     duration_ms_mean: round(dur.mean, 0),
+    read_rate: readRate(armTrials),
   };
 }
 
@@ -178,10 +207,12 @@ const priorEvals = new Map(
 
 const failures = [];
 const regressions = [];
+const routingWarnings = [];
 
 const evals = trials.evals.map((ev) => {
   const withArm = ev.trials.filter(t => t.arm === 'with_artifact');
   const baseArm = ev.trials.filter(t => t.arm === 'baseline');
+  const naturalArm = ev.trials.filter(t => t.arm === 'natural');
   const withStats = armStats(withArm);
   const baseStats = armStats(baseArm);
   const deltaMean = withStats.pass_rate_mean !== null && baseStats.pass_rate_mean !== null
@@ -189,13 +220,19 @@ const evals = trials.evals.map((ev) => {
     : null;
   const flaky = withStats.pass_rate_std > MAX_FLAKY_STD;
 
-  // Absolute-threshold gates (always apply)
-  if (withStats.pass_rate_mean !== null && withStats.pass_rate_mean < MIN_PASS_RATE) {
+  if (STAGE && (withArm.length < STAGE_TRIALS || baseArm.length < STAGE_TRIALS)) {
+    failures.push(
+      `eval ${ev.eval_id}: stage '${STAGE}' needs ${STAGE_TRIALS} trials per arm — got ${withArm.length} with, ${baseArm.length} baseline`,
+    );
+  }
+
+  // Absolute-threshold gates (skipped at the screen stage: two trials cannot carry them)
+  if (STAGE !== 'screen' && withStats.pass_rate_mean !== null && withStats.pass_rate_mean < MIN_PASS_RATE) {
     failures.push(
       `eval ${ev.eval_id}: pass_rate ${withStats.pass_rate_mean} < min ${MIN_PASS_RATE}`,
     );
   }
-  if (flaky) {
+  if (flaky && STAGE !== 'screen') {
     failures.push(
       `eval ${ev.eval_id}: flaky (std ${withStats.pass_rate_std} > ${MAX_FLAKY_STD})`,
     );
@@ -223,12 +260,37 @@ const evals = trials.evals.map((ev) => {
     }
   }
 
+  // Mechanism: did the artifact enter the run's context, and what did it do there.
+  // A pass the artifact never took part in says nothing about the artifact.
+  const hurting = assertions.some(a => a.verdict === 'artifact_hurting');
+  let mechanism;
+  if (withStats.read_rate === null) mechanism = 'unmeasured';
+  else if (withStats.read_rate === 0) mechanism = 'none';
+  else if (hurting || (deltaMean !== null && deltaMean < 0)) mechanism = 'counterproductive';
+  else if (deltaMean !== null && deltaMean > 0) mechanism = 'effective';
+  else mechanism = 'neutral';
+
+  if (mechanism === 'none') {
+    failures.push(
+      `eval ${ev.eval_id}: skill bypass — no with-artifact run read the artifact, so its pass rate is unmeasured`,
+    );
+  }
+
+  const naturalRead = readRate(naturalArm);
+  if (naturalRead !== null && naturalRead < 0.5) {
+    routingWarnings.push(
+      `eval ${ev.eval_id}: opened in ${Math.round(naturalRead * 100)}% of natural runs — the artifact works when forced but is rarely loaded on its own`,
+    );
+  }
+
   return {
     eval_id: ev.eval_id,
     with_artifact: withStats,
     baseline: baseStats,
+    ...(naturalArm.length ? { natural: armStats(naturalArm) } : {}),
     delta_mean: deltaMean,
     flaky,
+    mechanism,
     ...(assertions.length ? { assertions } : {}),
   };
 });
@@ -251,10 +313,83 @@ const avg = a => (a.length ? round(a.reduce((x, y) => x + y, 0) / a.length) : nu
 const withAvg = avg(withMeans);
 const baseAvg = avg(baseMeans);
 
+const summaryDelta = withAvg !== null && baseAvg !== null ? round(withAvg - baseAvg) : null;
+const readRates = evals.map(e => e.with_artifact.read_rate).filter(n => n !== null);
+const summaryRead = avg(readRates);
+
+let summaryMechanism;
+if (summaryRead === null) summaryMechanism = 'unmeasured';
+else if (summaryRead === 0) summaryMechanism = 'none';
+else if (summaryDelta !== null && summaryDelta < 0) summaryMechanism = 'counterproductive';
+else if (summaryDelta !== null && summaryDelta > 0) summaryMechanism = 'effective';
+else summaryMechanism = 'neutral';
+
+let stage = null;
+if (STAGE) {
+  if (summaryDelta === null || summaryDelta <= 0) {
+    failures.push(`stage '${STAGE}': no net gain (delta ${summaryDelta}) — keep a change only when it helps`);
+  }
+  for (const e of evals) {
+    if (e.delta_mean !== null && e.delta_mean < -MAX_REGRESSION) {
+      failures.push(`stage '${STAGE}': eval ${e.eval_id} is degraded by the artifact (delta ${e.delta_mean})`);
+    }
+  }
+  const ok = failures.length === 0;
+  const verdicts = { screen: ['proceed', 'stop'], confirm: ['retain', 'reject'] }[STAGE];
+  stage = { name: STAGE, trials_per_arm: STAGE_TRIALS, verdict: ok ? verdicts[0] : verdicts[1] };
+}
+
+// ── Lifecycle (only with --state) ─────────────────────────────────────────────
+// Utility is 0.5 at no lift, 1 at +0.5 lift, 0 at −0.5. A run the artifact was not read
+// in has no utility: it is unmeasured and never counts toward retirement.
+
+const timestamp = new Date().toISOString();
+let lifecycle = null;
+let history = null;
+if (historyPath) {
+  history = fs.existsSync(historyPath) ? readJson(historyPath, 'HISTORY') : { artifact: trials.artifact, runs: [] };
+  const measured = summaryMechanism !== 'unmeasured' && summaryMechanism !== 'none' && summaryDelta !== null;
+  history.runs.push({
+    timestamp,
+    artifact_hash: artifactHash,
+    stage: STAGE,
+    with_pass_rate_mean: withAvg,
+    baseline_pass_rate_mean: baseAvg,
+    delta_mean: summaryDelta,
+    read_rate: summaryRead,
+    mechanism: summaryMechanism,
+    utility: measured ? round(Math.min(1, Math.max(0, 0.5 + summaryDelta))) : null,
+    gate_passed: failures.length === 0,
+  });
+  const used = history.runs.filter(r => r.utility !== null);
+  const usage = used.length;
+  const successRate = avg(used.map(r => r.with_pass_rate_mean).filter(n => n !== null));
+  const utility = avg(used.map(r => r.utility));
+  const harmful = history.runs.filter(r => r.mechanism === 'counterproductive').length;
+  let tier = 'budding';
+  if (usage >= 10 && successRate >= 0.85) tier = 'proficient';
+  else if (usage >= 4 && successRate >= 0.7) tier = 'mature';
+  else if (usage >= 1) tier = 'growing';
+  const reasons = [];
+  if (usage >= 2 && utility < RETIRE_UTILITY) reasons.push(`utility ${utility} < ${RETIRE_UTILITY} over ${usage} measured runs`);
+  if (harmful >= 2) reasons.push(`${harmful} runs where the artifact made the result worse`);
+  lifecycle = {
+    runs: history.runs.length,
+    measured_runs: usage,
+    success_rate: successRate,
+    utility,
+    harmful_runs: harmful,
+    tier,
+    retire_recommended: reasons.length > 0,
+    reasons,
+  };
+  history.lifecycle = lifecycle;
+}
+
 const payload = {
   artifact: trials.artifact,
   artifact_hash: artifactHash,
-  timestamp: new Date().toISOString(),
+  timestamp,
   n_trials: trials.n_trials,
   thresholds: {
     min_pass_rate: MIN_PASS_RATE,
@@ -265,16 +400,29 @@ const payload = {
   summary: {
     with_pass_rate_mean: withAvg,
     baseline_pass_rate_mean: baseAvg,
-    delta_mean: withAvg !== null && baseAvg !== null ? round(withAvg - baseAvg) : null,
+    delta_mean: summaryDelta,
+    read_rate: summaryRead,
+    mechanism: summaryMechanism,
   },
+  ...(stage ? { stage } : {}),
   gate: { passed: failures.length === 0, failures },
   assertion_warnings: assertionWarnings,
+  routing_warnings: routingWarnings,
+  ...(lifecycle ? { lifecycle } : {}),
   comparison: {
     prior_timestamp: prior ? prior.timestamp : null,
     artifact_changed: artifactChanged,
     regressions,
   },
 };
+
+if (stateDir) {
+  const benchmarkPath = path.join(stateDir, 'benchmarks', `${artifactSlug}.json`);
+  for (const [file, value] of [[benchmarkPath, payload], [historyPath, history]]) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  }
+}
 
 process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
 process.exit(0);

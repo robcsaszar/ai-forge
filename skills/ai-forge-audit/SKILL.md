@@ -1,11 +1,12 @@
 ---
 name: ai-forge-audit
-description: "Batch-evaluate all skills and agents in the repo with ai-forge-judge and render a single consolidated grade report sorted by grade (worst first) so effort is directed correctly. Use when reviewing overall skill/agent quality, finding where to invest improvement effort, or after bulk changes. Triggers are audit all skills, grade report, skill health check, where to focus, audit agents. Don't use for a single artifact — that's ai-forge-judge."
+description: "Batch-evaluate all skills and agents in the repo — roster coherence, same-job conflicts, stale repo references, undeclared capabilities, standing token tax — then grade each with ai-forge-judge and render one consolidated report sorted worst first so effort is directed correctly. Use when reviewing overall skill/agent quality, onboarding a repo that already has skills, finding where to invest improvement effort, or after bulk changes. Triggers are audit all skills, grade report, skill health check, where to focus, audit agents, stale skills, skill token budget, skill conflicts, skill security scan. Don't use for a single artifact — that's ai-forge-judge."
+compatibility: "Needs node. Staleness checks run read-only git commands. No network access."
 ---
 
 # AI Forge Audit
 
-Batch-run ai-forge-judge across every skill and agent in the repo. One consolidated report — grades, top issues, priority order. Read-only: no fixes applied.
+Run the deterministic roster and repository checks, then batch-run ai-forge-judge across every skill and agent in the repo. One consolidated report — findings, grades, priority order. No artifact is changed; the only files written are sidecar state under `.ai-forge/`, and only when the user asks to onboard, stamp, or retire.
 
 Requires the `ai-forge-judge` skill. If it is not available in this environment (no `ai-forge-judge` under any platform's `skills/` root, and invoking it fails), stop: "ai-forge-judge skill not found — install it before running audit."
 
@@ -13,21 +14,30 @@ Requires the `ai-forge-judge` skill. If it is not available in this environment 
 
 ## Workflow
 
-### Phase 0 — Coherence
+### Phase 0 — Deterministic checks
 
-Run before grading anything:
+Run both from the repo root before grading anything — they cost no model call; `scripts/` is this skill's own directory. Omit `--roots` to scan every `.<vendor>/skills` directory in the repo; add `--include-user` when a user-level install may shadow a project skill.
 
 ```sh
-node scripts/check-ecosystem.cjs --roots <comma-separated roots>
+node scripts/check-ecosystem.cjs
+node scripts/scan-repo.cjs
 ```
 
-`check-ecosystem.cjs` is local and read-only: it only reads files under the given roots and writes a JSON report to stdout — no network access, no subprocess spawning, no writes outside stdout.
+**MANDATORY — READ [`references/repo-scan.md`](references/repo-scan.md)** for the finding-to-action table, the sidecar layout, and the same-job confirmation step.
 
-It returns JSON with `errors` and `warnings` across six roster-level checks that no per-artifact grade can see: trigger collisions (description keyword overlap), duplicate and shadowed names, name/directory mismatches, stale reference links, orphaned reference files, dated model pins, and body word budgets.
+Both scripts are local: no network access. `check-ecosystem.cjs` only reads. `scan-repo.cjs` reads the roots, runs read-only `git` commands, and writes under `.ai-forge/` only for `--init`, `--stamp`, and `--retire`.
 
-These are properties of the roster, not of any single artifact. Eight skills can each score an A while two of them compete for every trigger and a third points at a file someone deleted.
+`check-ecosystem.cjs` returns `errors` and `warnings` for roster-level problems no per-artifact grade can see — trigger collisions, duplicate and shadowed names, name/directory mismatches, stale reference links, orphaned reference files, dated model pins, body word budgets — plus `same_job_candidates`. `scan-repo.cjs` returns what the repository does to the roster: repo paths, flags, and symbols a skill cites that changed since the baseline commit; capabilities a bundle has and does not declare; resident token cost per root; provenance drift; lifecycle; and a `triage` order.
 
-Render the findings as an `## Ecosystem` section above the grade summary. If the script is missing or errors, head the section with `⚠ roster-level checks skipped — validator unavailable: <reason>` and continue to Phase 1 — coherence is additive, not a gate, but its absence must be visible, since these checks are exactly what per-artifact grades cannot see.
+These are properties of the roster and the repo, not of any single artifact. Eight skills can each score an A while two of them do the same job, a third cites a file renamed last month, and a fourth ships a script that posts to a URL its description never mentions.
+
+- **`staleness.compared` is false** — there is no baseline. Say so in the report. When the user asked to onboard, or agrees, run `node scripts/scan-repo.cjs --init`, render the `triage` list, and stop: grading an unknown roster of legacy skills comes after the user picks where to start.
+- **`same_job_candidates` is non-empty** — confirm the ten highest-scoring pairs by reading both bodies, per the reference. Report only confirmed pairs as `same_job`.
+- **`undeclared_capability` or `remote_bootstrap`** — add "run `ai-forge-recap`" to that artifact's row: a pattern scan sees what a bundle can do, not whether that matches its stated intent.
+
+**Findings only.** When the user asks only about the roster or the repo — stale references, capabilities, token cost, conflicts — render the Phase 0 sections and stop. Phases 1–3 cost one judge run per artifact; run them when grades are wanted.
+
+Render the findings as `## Ecosystem` and `## Repository` sections above the grade summary, in the reply unless the user names a file. If a script is missing or errors, head its section with `⚠ checks skipped — validator unavailable: <reason>` and continue to Phase 1 — these checks are additive, not a gate, but their absence must be visible, since they are exactly what per-artifact grades cannot see.
 
 ### Phase 1 — Discover
 
@@ -99,8 +109,20 @@ _<YYYY-MM-DD> — <N> artifacts evaluated (<S> skills, <A> agents)_
 |-------|-----------|---------|
 | trigger_collision | ai-forge-X, ai-forge-Y | keyword overlap 0.52 — compete for the same triggers |
 | stale_reference | ai-forge-Z | links `references/gone.md` but the file does not exist |
+| same_job | ai-forge-X, ai-forge-Y | either would be a correct choice for "<request>" — merge or add a joint example |
 
 _No ecosystem issues found._ ← when clean
+
+## Repository
+
+_Baseline <short sha> · <N> resident skills in <root> · ~<T> tokens per message (estimate)_
+
+| Check | Artifact | Where | Finding |
+|-------|----------|-------|---------|
+| path_renamed | ai-forge-Z | SKILL.md:41 | `src/old.ts` was renamed to `src/new.ts` |
+| undeclared_capability | ai-forge-X | scripts/send.sh:2 | executes network — run `ai-forge-recap` |
+
+_No repository issues found._ ← when clean
 
 ## Grade Summary
 
@@ -149,12 +171,16 @@ If nothing was skipped: omit the "Skipped" section.
   **Why:** Unfiltered judge output for 6+ artifacts floods the context window.
 
 - **NEVER apply any fixes during an audit run**
-  **Instead:** Output the report only. Direct the user to `ai-forge-apply` or `ai-forge-update` for remediation.
+  **Instead:** Output the report only. Direct the user to `ai-forge-apply` or `ai-forge-update` for remediation. Sidecar writes the user asked for (`--init`, `--stamp`, `--retire`) are not fixes.
   **Why:** Mixing diagnosis with treatment makes it impossible to know what the baseline was.
 
-- **NEVER report per-artifact grades without the coherence pass**
+- **NEVER report per-artifact grades without the deterministic pass**
   **Instead:** Run Phase 0 first and render its findings above the grade summary.
   **Why:** Grades are per-artifact by construction. A roster where every skill scores A can still be unroutable because two descriptions compete, and no grade will ever show it.
+
+- **NEVER recommend deleting a `never_opened` skill, or text no run has read**
+  **Instead:** Recommend a change in how it loads — a file-scoped rule, `paths:`, or manual invocation — and measure again.
+  **Why:** Text that never entered an agent's context is unmeasured, not useless. Pruning it removes knowledge on zero evidence; keeping it resident on zero evidence is the same mistake in the other direction.
 
 - **NEVER sort by name or alphabetically**
   **Instead:** Sort by grade ascending (F first, A last) within each section.

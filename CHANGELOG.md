@@ -2,6 +2,33 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [0.10.0] - 2026-12-14
+
+### Added
+
+- `ai-forge-audit`: `scripts/scan-repo.cjs`. It compares the repo paths, flags, and symbols each skill cites with a baseline commit; scans each bundle for network, credential, destructive, and download-and-run capabilities the description does not declare; estimates the standing token cost of all descriptions; and tracks provenance (`--stamp`) and retired skills (`--retire`). `--init` onboards a repo that already has skills without touching them. `--changed-only --strict` suits CI and pre-commit.
+- `ai-forge-audit`: `check-ecosystem.cjs` scans every `.<vendor>/skills` directory by default, accepts `--include-user`, and reports `same_job_candidates`.
+- `ai-forge-audit`: `scripts/log-skill-open.cjs`, an optional hook that logs skill opens so a never-opened skill can be told apart from an unhelpful one.
+- `ai-forge-audit`: `references/repo-scan.md` — sidecar layout, finding-to-action table, CI and pre-commit snippets.
+- `ai-forge-eval`: `aggregate-benchmark.cjs` records `skill_read` per trial and fails the gate on a skill no run read; labels each result `effective`, `neutral`, `counterproductive`, `none`, or `unmeasured`; adds `--stage screen|confirm` (2 trials per arm, then 3); and with `--state` keeps benchmarks and a utility history that recommends retirement after repeated low scores. New `references/measurement.md`.
+- `ai-forge-judge`: scores execution surface and a complexity contract (when not to run the full procedure, a light path, stated cost); six new failure patterns; a rule against rewording expert content without run evidence.
+- `ai-forge-update`: `references/conflict-resolution.md` (merge two same-job skills or write one joint worked example) and `references/harden.md` (move a stable procedure to a script, keyed by bundle hash).
+- `ai-forge-review`, `ai-forge-recap`: both read bundled scripts and compare what they do with what the description says. Recap has an "Undeclared capabilities" section.
+- `ai-forge-create`: checks the retired list before creating, forbids descriptions that bid for selection, and stamps the origin of a copied skill.
+- `ai-forge-apply`: a security finding is repaired by deletion or a narrower scope only; an item that deletes text as unused is marked unmeasured when no run read the artifact; a skipped item leaves no edit behind.
+- Eval suites for all eight skills.
+
+### Changed
+
+- State lives in a `.ai-forge/` directory at the repo root: `baseline.json`, `sources.json`, `graveyard.json`, `benchmarks/`, `history/`, `usage/`. A skill directory holds `evals/` and no other state. Move an existing `<skill>/benchmarks/<name>.json` to `.ai-forge/benchmarks/`.
+- `ai-forge-audit`, `ai-forge-eval`, `ai-forge-judge`, `ai-forge-update`: each states a light path and its cost. `ai-forge-judge` reads a dimension group's reference only when the target type selects that group.
+- `ai-forge-review`: the model table names tiers, not model versions.
+
+### Fixed
+
+- `ai-forge-update`: the save step agreed with when `ai-forge-apply` writes; "quit without saving" is gone because approved changes are already on disk.
+- `ai-forge-eval`: Phase 6 pointed at a reference with a "do not load" note that Phase 0 had already loaded.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added
@@ -96,6 +123,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [0.5.0] - 2026-07-10
 
+[0.10.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.10.0
 [0.9.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.9.0
 [0.8.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.8.0
 [0.7.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.7.0

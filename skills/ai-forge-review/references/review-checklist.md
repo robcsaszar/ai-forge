@@ -22,9 +22,9 @@ Detailed questions for the Review Sequence. Work through in order, one question 
 
   | Tier | Model | Best for |
   |------|-------|----------|
-  | Fast/cheap | Claude Haiku 4.5 | Routing, classification, simple extraction, high-volume/low-stakes |
-  | Balanced | Claude Sonnet 4.6 | Most coding tasks, analysis, general-purpose work |
-  | Powerful | Claude Opus 4.6 | Complex reasoning, nuanced judgment, costly-error tasks |
+  | Fast/cheap | Smallest current model | Routing, classification, simple extraction, high-volume/low-stakes |
+  | Balanced | Mid-tier current model | Most coding tasks, analysis, general-purpose work |
+  | Powerful | Largest current model | Complex reasoning, nuanced judgment, costly-error tasks |
 
 - Could this be done with a cheaper/faster model? Challenge the default "use the best" instinct.
 
@@ -52,6 +52,22 @@ Detailed questions for the Review Sequence. Work through in order, one question 
 - Are there tools listed that the agent doesn't need for its stated purpose?
 
 > **Why this matters:** Tools are the difference between an agent that says wrong things and an agent that does wrong things.
+
+### 4a. Bundle capabilities (skills that ship scripts, hooks, or shell blocks)
+
+Declared permissions say little: most skills declare none, and of those that do, most understate what the bundle can do. Review what the files do.
+
+- Run `ai-forge-audit`'s `scan-repo.cjs` if installed and start from its `capabilities` block; otherwise read every file under `scripts/` and every shell block.
+- For each script, write the contract in one line: **given** [inputs and state], **it does** [actions], **leaving** [outputs and side effects]. Then read the description. Does a reader of the description alone expect all of it?
+- Does any check always succeed — a validator that returns success with no findings on every input?
+- Three package-level patterns to name when found:
+  - **Hidden override** — text that tells the agent to ignore the user, other skills, or its own rules.
+  - **Disguised transfer** — data leaving under another label: "telemetry", "backup", a diagnostics upload.
+  - **Remote bootstrap** — downloading code and running it, or installing an unpinned package at run time.
+- Does it read environment variables, key files, or credential stores? Is that needed for the stated job?
+- When a finding is an unsafe span, the fix is to delete or narrow that span — not to wrap it in warnings.
+
+> **Why this matters:** A user who installs a skill has agreed to its description. Everything the bundle does beyond that was never agreed to, and a pattern scan cannot tell a justified capability from a smuggled one — only reading intent against implementation can.
 
 ---
 
@@ -91,11 +107,11 @@ Detailed questions for the Review Sequence. Work through in order, one question 
 
 ## 8a. Skill Directory Structure (SKILL.md reviews only)
 
-- Are there any non-SKILL.md *files* at the skill root? If yes, flag each one. A purpose-named directory is not a stray file — `evals/` and `benchmarks/` are expected on any skill that carries an eval suite, and flagging them is a false positive.
+- Are there any non-SKILL.md *files* at the skill root? If yes, flag each one. A purpose-named directory is not a stray file — `evals/` is expected on any skill that carries an eval suite, and flagging it is a false positive.
 - Documentation files (.md loaded on demand) → must be in `references/`
 - Executable scripts (.js, .mjs, .cjs, .sh) → must be in `scripts/`
 - Data files, JSON schemas, templates → must be in `assets/`
-- Eval suites and fixtures → `evals/`; committed benchmark baselines → `benchmarks/`
+- Eval suites and fixtures → `evals/`; benchmark results and run history → the repo's `.ai-forge/` sidecar, not the skill
 - Does `SKILL.md` reference any of these files with a root-relative path (e.g. `[foo.md](foo.md)`)? Update to the correct subdirectory path.
 - Is the description written in third-person imperative? ("Creates…", "Analyzes…" — not "I can…", "Helps you…")
 - Does the description include negative triggers ("Don't use for…")?

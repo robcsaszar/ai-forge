@@ -170,3 +170,27 @@ Can an agent actually use this prompt effectively?
 - **Error handling**: What if the main approach fails? Are fallbacks provided?
 - **Edge cases**: Are unusual but realistic scenarios covered?
 - **Internal consistency**: Do instructions contradict each other anywhere?
+
+### Execution surface (prompts that direct work — Process and Tool skills, pipeline agents)
+
+No interpreter runs a prompt. Every decision it leaves open is made again on each run, and made differently. Unstable artifacts rarely crash: they finish with confidence and an output that diverges from what was wanted. Score how little the executor has to guess:
+
+- [ ] **Entry point** — a named script or exact command with its flags, not "run the checks"
+- [ ] **Paths** — exact input, output, and target file paths; nothing located by search that the author could have named
+- [ ] **Order** — an ordered procedure wherever order matters
+- [ ] **Completion** — output format and a checkable completion criterion per step
+- [ ] **Checkpoints** — intermediate states that can be verified and safely re-run
+- [ ] **Calibrated defaults** — thresholds, canonical data sources, parsing quirks, and invariants the agent cannot infer
+
+Deduct 1pt for each open decision an exact command, path, or default would close (max 5). A Process or Tool artifact with no named entry point, or no completion criterion, cannot score above 10. Do not apply this block to Mindset or Philosophy artifacts — there the open decision is the point.
+
+### Complexity contract (multi-step workflows)
+
+A skill can make results worse: it forces one heavy pipeline onto a request that needed two commands, displaces a simpler approach the agent would have chosen, or mandates a tool the agent cannot debug when it breaks. Check:
+
+- [ ] **Applicability boundary** — when to use the full procedure and when NOT to
+- [ ] **Light path** — a short route for the routine case
+- [ ] **Optional steps marked optional**
+- [ ] **Cost stated when it is high** — subagents spawned, many tool calls, long runs
+
+Deduct 2pts when a multi-phase workflow has no boundary and no light path.

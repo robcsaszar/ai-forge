@@ -15,7 +15,7 @@ Throw the lasso, pull it tight, move to the next. One change at a time, one appr
 
 Parse the numbered improvement list from context. If there are multiple lists or it's unclear which to apply, ask once before starting — not mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
 
-If improvements reference specific files, verify they still exist and haven't changed substantially since the evaluation. If a target file is missing or heavily modified, note it at the top of the board: "⚠ Target may be stale — <file> has changed since evaluation. Items may not apply cleanly. (c)ontinue / (Q)uit?"
+If improvements reference specific files, verify they still exist and haven't changed substantially since the evaluation. If a target file is missing or heavily modified, ask on its own turn, before the git questions and the board: "⚠ Target may be stale — <file> has changed since evaluation. Items may not apply cleanly. (c)ontinue / (Q)uit?"
 
 If ALL items reference stale or missing targets, skip the board entirely: "⚠ All targets stale — re-run the evaluation against the current state rather than forcing through outdated findings." Then stop.
 
@@ -47,6 +47,10 @@ If the smallest change requires touching more than one logical unit (function, s
 
 Do not touch adjacent code, bundle items, or anticipate the next improvement. If applying this item overlaps with a later item (same lines, same function), apply only what's needed now and note the overlap in the change summary.
 
+If the item is a security or capability finding (an unsafe span, an undeclared network call, a credential read), the smallest change is a deletion or a narrower scope. Do not add warnings, wrappers, or boilerplate around the span — remove it, then say what the artifact can no longer do.
+
+If the item deletes or rewrites text on the grounds that it is unused, check the evidence it cites: a run that never read the artifact says nothing about that text. Mark the item `[○]` with "unmeasured — no run read this" and move on.
+
 If an improvement requires non-edit actions (adding a dependency, creating a new file, running a command), describe the action in the change summary and let the user decide whether to perform it.
 
 #### c. Show the change
@@ -73,6 +77,8 @@ Wait. Do not advance until the user responds. Any input not in the table below i
 | `A` | `[✓]` each | final board | Skip per-item prompts for remaining |
 | `k` | `[–]` current + all remaining | final board | — |
 | `Q` | `[–]` all remaining (current unchanged) | final board | — |
+
+A skipped, obsolete, or quit item leaves no edit behind: restore the lines the item changed before marking it, and before an `r` re-apply.
 
 **e. Update the board** — after each decision, show the current state of all items using the status symbols. For accept-all (`A`): skip intermediate board updates — apply each remaining item silently, then show the final board once in step 3.
 

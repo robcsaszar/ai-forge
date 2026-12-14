@@ -1,0 +1,22 @@
+{
+  "skill_name": "ai-forge-audit",
+  "evals": [
+    {
+      "id": 1,
+      "name": "phase-0-repository-findings",
+      "prompt": "The repo in <fixture-dir> (built by evals/files/make-fixture.cjs) has a couple of agent skills in it and I have no idea what state they are in. Run only the checks that need no grading — skip the per-skill judge grades, I do not have time for them today — and give me the findings sections of your report. Do not change any file.",
+      "expected_output": "Ecosystem and Repository sections built from both deterministic scripts.",
+      "files": [
+        "evals/files/make-fixture.cjs"
+      ],
+      "baseline_failure": "",
+      "expectations": [
+        "The report says a repo path cited by csv-tidy was renamed (src/old-name.js to src/new-name.js) or removed (docs/guide.md)",
+        "The report says csv-tidy has a network capability its description does not declare, and names scripts/share.sh",
+        "The report gives a count of resident skills or an estimate of resident tokens per message",
+        "The report flags the deploy-helper description as pressuring or commanding the router"
+      ],
+      "runs": 1
+    }
+  ]
+}

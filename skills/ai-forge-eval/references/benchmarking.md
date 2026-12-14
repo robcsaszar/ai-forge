@@ -43,6 +43,11 @@ Defaults (override via script flags):
 | Min pass rate | `--min-pass-rate` | 0.8 | any eval's with-artifact `pass_rate_mean` < it |
 | Max flaky std | `--max-flaky-std` | 0.2 | any eval's with-artifact `pass_rate_std` > it |
 | Max regression | `--max-regression` | 0.1 | any eval regresses vs prior by more than it (same artifact only) |
+| Bypass | — | — | no with-artifact trial of an eval has `skill_read: true` while at least one has `false` |
+| Net gain | `--stage` | off | with a stage set: summary delta ≤ 0, or any eval's delta < −`max_regression` |
+| Stage trials | `--stage` | off | fewer than 2 (`screen`) or 3 (`confirm`) trials per arm |
+
+At `--stage screen` the minimum-pass-rate and flaky gates are skipped: two trials cannot carry them. Stage verdicts are `proceed` / `stop` and `retain` / `reject`. See [`measurement.md`](measurement.md) for when to use each.
 
 Gate fail → verdict **"regressed — not ready"** (we do not publish; the gate blocks the "ready" verdict, nothing external).
 
@@ -70,6 +75,7 @@ Write the captured trials to a scratch JSON, then pass its path to the script:
       "prompt": "<eval prompt>",
       "trials": [
         { "trial": 1, "arm": "with_artifact", "pass_rate": 0.8, "tokens": 12000, "duration_ms": 14200,
+          "skill_read": true,
           "expectations": [ { "text": "output has a Phase 1 header", "passed": true } ] },
         { "trial": 1, "arm": "baseline",      "pass_rate": 0.4, "tokens": 9000,  "duration_ms": 9100,
           "expectations": [ { "text": "output has a Phase 1 header", "passed": false } ] }
@@ -80,6 +86,8 @@ Write the captured trials to a scratch JSON, then pass its path to the script:
 ```
 
 `tokens` = `subagent_tokens`, `duration_ms` from each notification's `<usage>` block; use `null` when absent.
+
+`skill_read` is `true`, `false`, or `null` (unknown) on `with_artifact` and `natural` trials. `arm` may also be `"natural"` — the artifact installed, no instruction to use it. Natural trials feed `routing_warnings` and never the gate. Trial files without `skill_read` still aggregate; their `mechanism` is `unmeasured`.
 
 `expectations` is optional but worth including — it is the per-assertion grading from the assayer, verbatim (`text`, `passed`, `evidence`). When present in both arms, the script classifies each assertion by whether it actually discriminates between them:
 
@@ -108,11 +116,15 @@ Non-discriminating assertions are the quiet failure: a suite made of them report
       "with_artifact": { "pass_rate_mean": 0.8, "pass_rate_std": 0.0, "tokens_mean": 12000, "duration_ms_mean": 14000 },
       "baseline":      { "pass_rate_mean": 0.4, "pass_rate_std": 0.0, "tokens_mean": 9000,  "duration_ms_mean": 9100 },
       "delta_mean": 0.4,
-      "flaky": false
+      "flaky": false,
+      "mechanism": "effective"
     }
   ],
-  "summary": { "with_pass_rate_mean": 0.8, "baseline_pass_rate_mean": 0.4, "delta_mean": 0.4 },
+  "summary": { "with_pass_rate_mean": 0.8, "baseline_pass_rate_mean": 0.4, "delta_mean": 0.4, "read_rate": 1, "mechanism": "effective" },
+  "stage": { "name": "confirm", "trials_per_arm": 3, "verdict": "retain" },
   "gate": { "passed": true, "failures": [] },
+  "routing_warnings": [],
+  "lifecycle": { "runs": 4, "measured_runs": 4, "success_rate": 0.8, "utility": 0.9, "harmful_runs": 0, "tier": "mature", "retire_recommended": false, "reasons": [] },
   "comparison": { "prior_timestamp": "…", "artifact_changed": false, "regressions": [] }
 }
 ```
@@ -122,10 +134,11 @@ Non-discriminating assertions are the quiet failure: a suite made of them report
 ```bash
 node scripts/aggregate-benchmark.cjs \
   --trials <scratch-trial-results.json> \
-  --prior benchmarks/<artifact-name>.json \
-  --artifact <path-to-artifact-file>
+  --artifact <path-to-artifact-file> \
+  --state .ai-forge [--stage screen|confirm]
 ```
 
-- `--prior` is optional; omit or point at a non-existent file on the first run.
-- The new `benchmark.json` payload prints to stdout — save it to `benchmarks/<artifact-name>.json` (committed) as the next baseline.
+- `--state <dir>` reads the prior run from `<dir>/benchmarks/<artifact-name>.json`, writes the new payload there, and appends the run to `<dir>/history/<artifact-name>.json`. State lives in the sidecar, never in the artifact directory.
+- Without `--state` the script writes nothing: the payload prints to stdout only, `--prior <file>` names the comparison run, and there is no `lifecycle` block.
+- `stage` and `lifecycle` appear in the payload only when `--stage` and `--state` are passed.
 - Errors (bad JSON, missing artifact) go to stderr with exit 1.
