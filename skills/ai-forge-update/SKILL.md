@@ -9,7 +9,7 @@ Understand before touching. Confirm before applying. Judge what you've done. `<s
 
 **No user to answer** (called by an agent or a schedule, or told not to ask): Phase 0 drift takes `(i)gnore`, the Phase 1 loop takes `(c)ontinue` on the stated change only, `ai-forge-apply` gets the stated change pre-approved (its accept-all), and Phase 3 takes `(n)o` — list the judge findings, apply none; the zero-findings prompt takes `(a)ccept`. The recap confirm is skipped. A missing target still stops. List each assumption in the close-out.
 
-**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap without its confirm prompt, the four-point consistency check on that one edit, `ai-forge-apply` on it, Phase 3 once; skip the elicitation loop, its reference, and the prior record; the Phase 3 check still runs. The full path costs an apply loop, a judge run, and a second apply loop.
+**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap and drift check, without the recap confirm prompt, the four-point consistency check on that one edit, `ai-forge-apply` on it, Phase 3 once; skip the elicitation loop, its reference, and the prior record; the Phase 3 check still runs. The full path costs an apply loop, a judge run, and a second apply loop.
 
 ---
 
@@ -24,7 +24,7 @@ Identify the target: a name, a pasted path, or a file in context. None identifie
 - **For agents:** identify the target platform from the file path and extension using the table in [`ai-forge-create/references/agents-taxonomy.md`](../ai-forge-create/references/agents-taxonomy.md), then read that platform's section for frontmatter schema, file naming, line limits, and key constraints. Supported platforms: Claude Code (`.claude/agents/*.md`), GitHub Copilot (`.github/agents/*.agent.md`), OpenAI Codex (`.codex/agents/*.toml`), Google Gemini (`.gemini/agents/*.md` or `.gemini/skills/*/SKILL.md`).
 - **For skills:** reference the bundled spec at `ai-forge-judge/references/agentskills-spec.md` for frontmatter validation.
 
-**Porting to another platform?** That is a conversion, not an update: it writes a **new** target-platform file and never the source path. READ [`references/porting.md`](references/porting.md) and follow it, with `ai-forge-create`'s conversion guide for the field mapping; do not load either otherwise.
+**Porting to another platform?** That is a conversion, not an update: it writes a **new** target-platform file and never the source path. READ [`references/porting.md`](references/porting.md) and follow it, with [`ai-forge-create/references/conversion-guide.md`](../ai-forge-create/references/conversion-guide.md) for the field mapping; do not load either otherwise.
 
 **Skill with no `.ai-forge/protected/<name>.json`?** Before reading the body, read [`references/prior-protection.md`](references/prior-protection.md) and record the lines the model would not write unaided — after you read the body, the sample is a paraphrase. Then read the artifact completely. Produce a structured recap:
 
@@ -106,9 +106,9 @@ After each response, produce:
 
 **Scope unclear**: "Make it shorter" without specifying what to cut; "improve it" without specifying how. Resolve to specific sections or criteria before adding to the list.
 
-Loop does not advance on ambiguity. Every item in the confirmed list must be independently actionable.
+Loop does not advance on ambiguity, and all four checks run every iteration — "add a NEVER rule" sounds trivial and frequently introduces a rule conflict. Every item in the confirmed list must be independently actionable.
 
-**One behavior per iteration.** Changing three things and re-running tells you the aggregate moved, not which change moved it. When the artifact has an `evals/` suite, re-run it with `ai-forge-eval` after each behavior change and treat a failure as a regression; a list of independent wording fixes may run once, after Phase 3.
+**One behavior per iteration** (why: iteration guide). When the artifact has an `evals/` suite, re-run it with `ai-forge-eval` after each behavior change and treat a failure as a regression; a list of independent wording fixes may run once, after Phase 3.
 
 ---
 
@@ -126,7 +126,7 @@ If apply applied zero changes, do not run Phase 3 — judging an unchanged file 
 
 If a change added or removed a phase, a decision tree, or the NEVER list, run the decision tree in `ai-forge-create/references/skill-patterns.md` again (skills) and confirm the pattern in the recap still holds; a different pattern is a redesign — say so and hand off to `ai-forge-create`.
 
-**Line limits**: skill body ≤ 200 lines (overflow → `references/`); agent body ≤ 300 lines.
+**Line limits**: skill body ≤ 200 lines; agent body ≤ 300 lines — the whole body loads on every invocation, and the judge marks a longer one down. An overflow moves to `references/` as a new change item through `ai-forge-apply`, never as an unapproved edit.
 
 ---
 
@@ -140,7 +140,7 @@ If apply applied zero findings (every item skipped or marked obsolete), surface:
 No judge findings applied — (a)ccept current grade / (r)evise scope / (q)uit
 ```
 
-On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft — twice at most; a third `(r)` means the scope is wrong, so stop and say so. The judge grades the text, not the behavior: applied findings count as a change for the eval re-run above.
+On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft — twice at most; a third `(r)` means the scope is wrong, so stop and say so. The judge grades the text, not the behavior: applied findings count as a behavior change — re-run the `evals/` suite before Phase 4 and report it in the close-out's **Eval** field.
 
 If apply stalls on an item (same rejection after 3 revisions), surface:
 
@@ -171,14 +171,9 @@ Print a one-block close-out:
 
 ## NEVER
 
-- **NEVER skip the four-point consistency check on each proposed change**
-  **Instead:** Run all four checks every iteration, even for simple-sounding requests.
-  **Why:** "Add a NEVER rule" sounds trivial but frequently introduces rule conflicts.
-
 - **NEVER remove or generalize a protected line because it reads better or a judge finding says so**
   **Instead:** Keep it, or release it with `prior-guard.cjs --release` and a cited run.
   **Why:** The lines furthest from the model's default are the expert content; a rewrite with no run behind it deletes them and the grade goes up.
 
 - **NEVER apply Phase 2 changes outside ai-forge-apply**
-  **Instead:** Always hand the confirmed change list to `ai-forge-apply`.
   **Why:** With a user present, per-item approval is their only veto point before the file is written; with none, apply still keeps the undo and evidence checks.

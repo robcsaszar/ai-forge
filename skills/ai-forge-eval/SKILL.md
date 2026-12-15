@@ -43,9 +43,7 @@ Prefer prompts drawn from a baseline probe (`ai-forge-create` Phase 1b) over the
 
 **Assertion rules**:
 
-- Checkable: the assayer can verify from the output alone — "output is clear" or "thorough" gives it no ground truth
-- Specific: "output includes 'Phase 1' header" beats "output is well-structured"
-- Falsifiable: must be possible to fail
+- Checkable from the output alone and able to fail: "output includes 'Phase 1' header", never "output is clear" or "thorough" — those give the assayer no ground truth
 
 ---
 
@@ -62,7 +60,7 @@ For each eval, spawn **every arm in the same message** — with-artifact, baseli
 
 Record `skill_read` on every baseline: one that read the installed skill is contaminated — discard it and re-run.
 
-**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it. It feeds routing warnings and the review page, never the delta.
+**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning — on the quick check and edit check routes only its first two sections (Was the artifact read, Natural arm); the rest in Benchmark mode or for the reproduce check. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it. It feeds routing warnings and the review page, never the delta.
 
 **Capture immediately on completion**: when each task notification arrives, record which run it was (plus trial index in benchmark mode) and read `duration_ms` and `subagent_tokens` from its `<usage>` block. An agent's result and its `<usage>` block can arrive in two separate messages, so a hand-back without usage is not yet a missing measurement — record `null`, and overwrite it if a later notification for that same task id carries the block. Never substitute a wall-clock guess. This data exists only at notification time and cannot be reconstructed afterward.
 
@@ -83,11 +81,7 @@ Expectations:
 - <assertion 2>
 ```
 
-Assayer returns per expectation:
-
-```json
-{ "text": "...", "passed": true, "evidence": "..." }
-```
+The assayer returns `text`, `passed`, `evidence` per expectation (`agents/assayer.md`). Reject output with other field names (`name`, `met`, `details`): aggregation reads them exactly, and a wrong name gives a wrong pass rate with no error.
 
 Compute `pass_rate = passed / total` per run.
 Compute `delta = with_artifact.pass_rate - baseline.pass_rate`.
@@ -100,7 +94,7 @@ A with-artifact run that never read the artifact is a **skill bypass** — `mech
 
 ## Phase 3b — Human Review
 
-Before analyzing anything yourself, put the raw outputs in front of the user.
+Before the analysis of Phases 4 and 5, put the raw outputs in front of the user.
 
 Fill [`assets/eval-review.html`](assets/eval-review.html) — substitute `__ARTIFACT_NAME__` and `__EVAL_DATA__` (a JSON array of `{id, name, prompt, with_artifact, baseline, assertions}`) and write it as `<scratch>/eval-review.html`, never into the skill directory. Surface it with a file-delivery tool if available; otherwise give the user the path. The page exports `feedback.json`; ask for its path and read it when they're done.
 
@@ -112,7 +106,7 @@ The model grading its own artifact's output is the weakest signal here — a hum
 
 MANDATORY READ: [`agents/arbiter.md`](agents/arbiter.md) — load only when Phase 4 runs.
 
-**Run Phase 4 when**: two versions are compared, any eval's delta is past ±0.1, or evals conflict (one delta positive, another negative).
+**Run Phase 4 when** (never on the quick check route): two versions are compared, any eval's delta is past ±0.1, or evals conflict (one delta positive, another negative).
 
 **Skip when**: every delta is within ±0.1, or the user requested grades only.
 
@@ -178,6 +172,3 @@ Its **Run order** section gives the four steps: trials (default 3 per arm; a can
   **Instead:** Iterate on the train split; look at held-out only to select the final version.
   **Why:** A description tuned against its own test set scores well and generalizes worse — you lose the only unbiased estimate you had.
 
-- **NEVER accept assayer output with non-standard field names**
-  **Instead:** Require `text`, `passed`, `evidence` exactly — reject `name`, `met`, `details`, or others.
-  **Why:** Phase 5 aggregation depends on exact field names; silently wrong names produce wrong pass_rates.

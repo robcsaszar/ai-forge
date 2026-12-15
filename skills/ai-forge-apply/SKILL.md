@@ -33,7 +33,7 @@ Display the full status board upfront: all items with `[ ]` markers. Symbols: `[
 (A)pprove all / (s)tart / (Q)uit?
 ```
 
-`A` here applies every item in order with no per-item prompt; the checks in step b still run. `Q` stops with nothing applied.
+`A` here applies every item in order with no per-item prompt; the checks in step b still run. `Q` stops with nothing applied. Any other input — lowercase `a` and `q` included — is the stop signal of step d.
 
 ### 2. Apply each one
 
@@ -53,7 +53,7 @@ If the item is a security or capability finding (an unsafe span, an undeclared n
 
 If the item deletes or rewrites text on the grounds that it is unused, check the evidence it cites: a run that never read the artifact says nothing about that text. Mark the item `[○]` with "unmeasured — no run read this" and move on.
 
-If the target is a skill and `.ai-forge/protected/<skill>.json` exists, an item that removes or rewords a line listed there (`node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir>` reports it after the edit; `<skills root>` is the `skills` directory that holds this skill) needs a cited run that read the skill and shows the line fails or changes nothing. No such run → mark it `[○]` with "protected line — no run evidence". Moving the line to `references/` unchanged is allowed.
+If the target is a skill and `.ai-forge/protected/<skill>.json` exists, an item that removes or rewords a line listed there (`node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir>` reports it after the edit; `<skills root>` is the `skills` directory that holds this skill; script absent → compare the edit with the record's lines by hand) needs a cited run that read the skill and shows the line fails or changes nothing. No such run → mark it `[○]` with "protected line — no run evidence". Moving the line to `references/` unchanged is allowed.
 
 If an improvement requires non-edit actions (adding a dependency, creating a new file, running a command), describe the action in the change summary and let the user decide whether to perform it.
 
@@ -70,7 +70,7 @@ Changed: <file>:<lines> — <one-line description>
 (a)pprove, (r)evise, (s)kip, (o)bsolete, (A)ccept-all, s(k)ip-all, (Q)uit?
 ```
 
-Wait. Do not advance until the user responds. Any input not in the table below is a stop signal: show the current board and ask "Stop here? (y) to pause, (c)ontinue from #N?"
+Wait. Do not advance until the user responds. Any input not in the table below is a stop signal: show the current board and ask "Stop here? (y) to pause, (c)ontinue from #N?" A pause ends the session like `Q`: the current edit is undone and the final board shown; a later run starts again at step 1, git questions included.
 
 | Key | Mark | Advance to | Special |
 |-----|------|------------|---------|
@@ -102,7 +102,7 @@ Check `git status --porcelain`. If uncommitted changes exist, warn and wait — 
 ⚠ Uncommitted changes detected. (s)tash / (c)ontinue / (Q)uit?
 ```
 
-On `(s)tash`: run `git stash`, then `git stash pop` on every exit — Done (after the commit in git mode), `Q`, or a pause — and report any conflict; do not resolve it for the user.
+On `(s)tash`: run `git stash`, then `git stash pop` on every exit — Done (after the commit in git mode), `Q`, a pause, or the all-stale stop — and report any conflict; do not resolve it for the user.
 
 Then, on its own turn, check if the user wants git integration:
 

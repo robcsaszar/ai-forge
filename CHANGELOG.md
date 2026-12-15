@@ -9,8 +9,12 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - `ai-forge-update`: a run with no user has a default at every prompt; the target is resolved before the platform constraints load; repeated NEVER rules are folded into the phase lines; the description names more triggers.
 - `ai-forge-apply`: an under-scoped item splits into board items; the stale check runs after the uncommitted-changes question; staging covers only files the run alone changed, with or without a commit; `Q` undoes the current edit.
 - `ai-forge-recap`: the run order is at the top; a drift finding is labelled incomplete or wrong; Minor and Significant drift have a checkable test; the eval suite has an Aligned case.
-- `ai-forge-audit`: a route table (findings only, onboard, grades) comes before Phase 0; the judge call asks for the grade only and gives the grade-line format; `references/repo-scan.md` has a meaning and an action for the eight roster checks of `check-ecosystem.cjs`.
+- `ai-forge-audit`: a route table (findings only, onboard, grades) comes before Phase 0; the judge call asks for the grade only and gives the grade-line format, and each judge subagent gets one stated brief; the report template has one grade table per group; the eval suite has a grades-report case; `references/repo-scan.md` has a meaning and an action for the eight roster checks of `check-ecosystem.cjs`.
 - `ai-forge-eval`: every arm of a trial is spawned in one message; `skill_read` is recorded on every baseline and a contaminated baseline is run again; the natural arm never enters the delta; the benchmark run order is in `references/benchmarking.md`.
+
+### Fixed
+
+- `check-ecosystem.cjs`: `stale_reference` also covers links in Markdown files under `references/` (code blocks and code spans are skipped). The link from `ai-forge-update/references/porting.md` to the conversion guide resolves.
 
 ## [0.11.2] - 2026-12-15
 

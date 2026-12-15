@@ -51,7 +51,7 @@ Discovery is **platform-agnostic** — scan every platform's roots, not just Cla
 - **Glob excludes hidden directories.** A pattern naming `.claude/…` from the repo root matches nothing; you MUST pass `path` pointing *inside* each root.
 - **Agent extensions differ by platform.** Skills are always `SKILL.md`; agents are `.md`, `.agent.md`, or `.toml`.
 
-For each root below, Glob with the listed `path` + `pattern`. A root that doesn't exist raises a `Directory does not exist` error — treat that as "no artifacts under this root" and continue to the next; it is not a failure. Conventions mirror the Platform Detection table in [`ai-forge-create/references/agents-taxonomy.md`](../ai-forge-create/references/agents-taxonomy.md).
+For each root below, Glob with the listed `path` + `pattern`. A root that doesn't exist raises a `Directory does not exist` error — treat that as "no artifacts under this root" and continue to the next; it is not a failure.
 
 **Skills** — when `scan-repo.cjs` ran, its `triage` list is the skill list: one entry per skill with its `path`; apply the `.agents`/`.gemini` rule below to it. Findings and grades then cover the same skills. Only when the script did not run, Glob `pattern: */SKILL.md` for each `path`:
 `.claude/skills` · `.github/skills` · `.codex/skills` · `.gemini/skills` · `.agents/skills` · `skills`
@@ -73,15 +73,10 @@ If zero artifacts found across all roots: render the Phase 0 sections, then "No 
 
 If N > 10: output "About to run N evaluations — this may take several minutes. Proceed? (y/n)" and stop if denied. With no user present, proceed and say so in the report.
 
-For each discovered artifact: one at a time when N ≤ 10 or there is no subagent tool; otherwise one subagent per artifact in grade-only mode, at most five at once, with a status line as each returns: the judge's references then load outside this context, which holds only grade lines.
+For each discovered artifact: one at a time when N ≤ 10 or there is no subagent tool; otherwise one subagent per artifact in grade-only mode, at most five at once, with a status line as each returns: the judge's references then load outside this context, which holds only grade lines. Each subagent gets the same brief and the same model, so grades compare: "Run ai-forge-judge on <path>, grade only. Return the grade line and at most 5 numbered improvements, nothing else."
 
 1. Invoke `ai-forge-judge` on it and ask for "grade only". It returns a grade line — `<name> — <letter> (<score>/<max>, <pct>%)` — and the Numbered Improvements, with no full report: full reports for six or more artifacts flood the context.
-2. From the judge output, extract and record:
-   - Artifact name
-   - Type (Skill / Agent)
-   - Grade (A/B/C/D/F)
-   - Score (X/Y, Z%)
-   - Numbered Improvements: up to 5 items (prefer compounding improvements — fixing X enables Y to score higher; deprioritize cosmetic when structural issues exist)
+2. Record the name, the type (Skill / Agent), the grade line, and up to 5 Numbered Improvements (prefer compounding improvements — fixing X enables Y to score higher; deprioritize cosmetic when structural issues exist)
 
 Emit a one-line status per artifact as each evaluation completes:
 
@@ -102,11 +97,7 @@ Split artifacts into two groups:
 - **Needs Work**: grade below B (< 80%)
 - **Passing**: grade B or above (≥ 80%)
 
-Output a single markdown report. **MANDATORY — READ [`references/report-template.md`](references/report-template.md)** for its layout — on the findings-only path, use only its `## Ecosystem` and `## Repository` sections.
-
-If all artifacts pass: omit the "Needs Work" section.
-If no artifacts pass: omit the "Passing" section.
-If no judge run errored: omit the "Not graded" section. A Phase 0 error on a passing artifact stays in its Phase 0 section; the Passing row does not repeat it.
+Output a single markdown report. **MANDATORY — READ [`references/report-template.md`](references/report-template.md)** for its layout — on the findings-only path, use only its `## Ecosystem` and `## Repository` sections. It says when to omit a section. A Phase 0 error on a passing artifact stays in its Phase 0 section; the Passing row does not repeat it.
 
 ---
 

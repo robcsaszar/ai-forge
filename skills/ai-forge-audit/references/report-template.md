@@ -27,14 +27,6 @@ _Baseline <short sha> · <N> resident skills in <root> · ~<T> tokens per messag
 
 _No repository issues found._ ← when clean
 
-## Grade Summary
-
-| Artifact | Type | Grade | Score |
-|----------|------|-------|-------|
-| ai-forge-X | Skill | F | 55/120 (46%) |
-| writer | Agent | D | 78/120 (65%) |
-| ai-forge-Z | Skill | B | 98/120 (82%) |
-
 ## Needs Work
 
 ### ai-forge-X — F (55/120, 46%) [Skill]
@@ -60,3 +52,5 @@ _No repository issues found._ ← when clean
 |----------|--------|
 | ai-forge-Y | ERR — <judge error message> |
 ````
+
+Omit `## Needs Work` when every artifact passes, `## Passing (B+)` when none passes, and `## Not graded` when no judge run errored.
