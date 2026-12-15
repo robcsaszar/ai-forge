@@ -31,7 +31,7 @@ Both scripts are local: no network access. `check-ecosystem.cjs` only reads. `sc
 
 These are properties of the roster and the repo, not of any single artifact. Eight skills can each score an A while two of them do the same job, a third cites a file renamed last month, and a fourth ships a script that posts to a URL its description never mentions.
 
-- **`staleness.compared` is false** — there is no baseline. Say so in the report. When the user asked to onboard, or agrees, run `node <skill-dir>/scripts/scan-repo.cjs --init`, render the `triage` list, and stop: grading an unknown roster of legacy skills comes after the user picks where to start.
+- **`staleness.compared` is false** — there is no baseline. Say so in the report. When the user asked to onboard, or agrees, run `node <skill-dir>/scripts/scan-repo.cjs --init`, render the `triage` list, and stop: grading an unknown roster of legacy skills comes after the user picks where to start. The user declines, or no user is present → write nothing, say staleness was not compared, and continue.
 - **`same_job_candidates` is non-empty** — confirm the ten highest-scoring pairs by reading both bodies, per the reference. Report only confirmed pairs as `same_job`.
 - **`word_budget` on a skill that covers several separate jobs** — offer the entry-plus-components split in the reference; do not offer it when moving text to `references/` is enough.
 - **`undeclared_capability` or `remote_bootstrap`** — add "run `ai-forge-recap`" to that artifact's row: a pattern scan sees what a bundle can do, not whether that matches its stated intent.
@@ -50,7 +50,7 @@ Discovery is **platform-agnostic** — scan every platform's roots, not just Cla
 For each root below, Glob with the listed `path` + `pattern`. A root that doesn't exist raises a `Directory does not exist` error — treat that as "no artifacts under this root" and continue to the next; it is not a failure. Conventions mirror the Platform Detection table in [`ai-forge-create/references/agents-taxonomy.md`](../ai-forge-create/references/agents-taxonomy.md).
 
 **Skills** — `pattern: */SKILL.md` for each `path`:
-`.claude/skills` · `.github/skills` · `.codex/skills` · `.gemini/skills` · `.agents/skills`
+`.claude/skills` · `.github/skills` · `.codex/skills` · `.gemini/skills` · `.agents/skills` · `skills` — the roots the Phase 0 scripts scan. A skill the scripts reported and no Glob found → grade it from the path in the script output.
 
 **Agents** — `path` and `pattern` per platform:
 
@@ -61,7 +61,7 @@ For each root below, Glob with the listed `path` + `pattern`. A root that doesn'
 | `.codex/agents` | `*.toml` |
 | `.gemini/agents` | `*.md` |
 
-The artifact name is the match's parent directory (skills) or file stem (agents). `.agents/skills` is a cross-tool alias for `.gemini/skills` — if a name appears under both, count it once (`.agents/` wins). When the same skill name exists under two *different* platforms, report each separately, labelled by platform.
+The artifact name is the match's parent directory (skills) or file stem (agents). `.agents/skills` is a cross-tool alias for `.gemini/skills` — if a name appears under both, count it once (`.agents/` wins: it is the copy more than one tool reads). When the same skill name exists under two *different* platforms, report each separately, labelled by platform.
 
 If zero artifacts found across all roots: output "No skills or agents found." and stop.
 
@@ -91,77 +91,18 @@ If an artifact's judge run errors: record `ERR` and the error message; continue 
 
 ### Phase 3 — Render Report
 
-Sort results by grade ascending: F → D → C → B → A, never by name — the report's job is to surface where effort is needed most.
+Sort results by grade ascending: F → D → C → B → A, by percentage within a grade, never by name. Show each score with its own denominator (a rubric group that applies to one artifact changes it) — the report's job is to surface where effort is needed most.
 
 Split artifacts into two groups:
 
 - **Needs Work**: grade below B (< 80%)
 - **Passing**: grade B or above (≥ 80%)
 
-Output a single markdown report:
-
-````markdown
-# AI Forge Audit
-_<YYYY-MM-DD> — <N> artifacts evaluated (<S> skills, <A> agents)_
-
-## Ecosystem
-
-| Check | Artifacts | Finding |
-|-------|-----------|---------|
-| trigger_collision | ai-forge-X, ai-forge-Y | keyword overlap 0.52 — compete for the same triggers |
-| stale_reference | ai-forge-Z | links `references/gone.md` but the file does not exist |
-| same_job | ai-forge-X, ai-forge-Y | either would be a correct choice for "<request>" — merge or add a joint example |
-
-_No ecosystem issues found._ ← when clean
-
-## Repository
-
-_Baseline <short sha> · <N> resident skills in <root> · ~<T> tokens per message (estimate)_
-
-| Check | Artifact | Where | Finding |
-|-------|----------|-------|---------|
-| path_renamed | ai-forge-Z | SKILL.md:41 | `src/old.ts` was renamed to `src/new.ts` |
-| undeclared_capability | ai-forge-X | scripts/send.sh:2 | executes network — run `ai-forge-recap` |
-
-_No repository issues found._ ← when clean
-
-## Grade Summary
-
-| Artifact | Type | Grade | Score |
-|----------|------|-------|-------|
-| ai-forge-X | Skill | F | 55/120 (46%) |
-| writer | Agent | D | 78/120 (65%) |
-| ai-forge-Z | Skill | B | 98/120 (82%) |
-
-## Needs Work
-
-### ai-forge-X — F (55/120, 46%) [Skill]
-
-1. <improvement 1 from judge>
-2. <improvement 2>
-3. <improvement 3>
-
-### writer — D (78/120, 65%) [Agent]
-
-1. <improvement 1>
-2. <improvement 2>
-
-## Passing (B+)
-
-| Artifact | Type | Grade | Score |
-|----------|------|-------|-------|
-| ai-forge-Z | Skill | B | 98/120 (82%) |
-
-## Skipped
-
-| Artifact | Reason |
-|----------|--------|
-| some-dir | No SKILL.md found |
-````
+Output a single markdown report. **READ [`references/report-template.md`](references/report-template.md)** for its layout — on the findings-only path, use only its `## Ecosystem` and `## Repository` sections.
 
 If all artifacts pass: omit the "Needs Work" section.
 If no artifacts pass: omit the "Passing" section.
-If nothing was skipped: omit the "Skipped" section.
+If no judge run errored: omit the "Not graded" section. A Phase 0 error on a passing artifact stays in its Phase 0 section; the Passing row does not repeat it.
 
 ---
 

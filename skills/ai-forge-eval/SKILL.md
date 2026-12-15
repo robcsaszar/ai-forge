@@ -5,7 +5,7 @@ description: "Behavioral eval for skills and agents — whether the artifact act
 
 # AI Forge Eval
 
-Behavioral validation for skills and agents. Rubric scoring (ai-forge-judge) tells you if an artifact is well-written. Eval tells you if it works.
+Rubric scoring (ai-forge-judge) tells you if an artifact is well-written. Eval tells you if it works.
 
 Works for SKILL.md (skills) and .agent.md (agents). Same phases; Phase 2 setup differs by artifact type. A full run costs two subagents per eval per trial; for one quick check, run one eval, one trial per arm, and report it as a single run.
 
@@ -50,7 +50,7 @@ For each eval, spawn the **with-artifact and baseline runs in the same message**
 
 **Baseline run**: depends on what is being measured.
 
-- **New artifact** — same eval prompt, no skill instruction, no agent context. Plain assistant response.
+- **New artifact** — identical eval prompt (a changed prompt confounds the delta), no skill instruction, no agent context. Plain assistant response.
 - **Improving an existing artifact** — snapshot the current version first (`cp -r <path> <scratch>/snapshot/`, `<scratch>` being a temp directory outside the repo), then point the baseline at the snapshot. "No artifact" is the wrong control when the question is whether the change helped; it measures the artifact's existence, not the edit.
 
 **MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm: same prompt, no instruction to use it.
@@ -65,7 +65,7 @@ Store per eval: `with_artifact` and `baseline` output text, plus `duration_ms`, 
 
 MANDATORY READ: [`agents/assayer.md`](agents/assayer.md)
 
-For each eval, spawn a subagent with `agents/assayer.md` as its brief for each output (arbiter and refiner run the same way). No subagents on this host → grade inline and mark the result `⚠ self-graded`. Pass:
+For each eval, spawn a subagent with `agents/assayer.md` as its brief for each output (arbiter and refiner run the same way). No subagents on this host → run arms and grading inline; mark the result `⚠ self-graded`. Pass:
 
 ```text
 Output: <output text>
@@ -93,7 +93,7 @@ A with-artifact run that never read the artifact is a **skill bypass** — `mech
 
 Before analyzing anything yourself, put the raw outputs in front of the user.
 
-Fill [`assets/eval-review.html`](assets/eval-review.html) — substitute `__ARTIFACT_NAME__` and `__EVAL_DATA__` (a JSON array of `{id, name, prompt, with_artifact, baseline, assertions}`) and write it beside the eval suite. Surface it with a file-delivery tool if available; otherwise give the user the path. Read the exported `feedback.json` when they're done.
+Fill [`assets/eval-review.html`](assets/eval-review.html) — substitute `__ARTIFACT_NAME__` and `__EVAL_DATA__` (a JSON array of `{id, name, prompt, with_artifact, baseline, assertions}`) and write it as `eval-review.html` beside the eval suite. Surface it with a file-delivery tool if available; otherwise give the user the path. Read the exported `feedback.json` when they're done.
 
 The model grading its own artifact's output is the weakest signal here — a human glance catches what no assertion was written to catch. Skip only if the user declines. With no user present, write the file, do not wait, and report the review as pending.
 
@@ -103,15 +103,15 @@ The model grading its own artifact's output is the weakest signal here — a hum
 
 MANDATORY READ: [`agents/arbiter.md`](agents/arbiter.md) — load only when Phase 4 runs.
 
-**Run Phase 4 when**: delta > 0.1 on any eval, or pass_rates conflict across evals.
+**Run Phase 4 when**: two versions are compared, any eval's delta is past ±0.1, or evals conflict (one delta positive, another negative).
 
-**Skip when**: pass_rates are identical, or user requested grades only.
+**Skip when**: every delta is within ±0.1, or the user requested grades only.
 
 Arbiter input: Output A (unlabeled), Output B (unlabeled), expectations list. Record which was which for Phase 5.
 
 Arbiter returns: content score (1–5), structure score (1–5), winner (A/B/tie), rationale, strengths/weaknesses per side.
 
-**Ship gate when comparing two versions**: ship only if the new version **wins or ties every scenario, and wins at least one**. A version that wins big on one case and loses on another has traded one failure for a different one — that is not an improvement, and the aggregate delta will hide it.
+**Ship gate when comparing two versions** (benchmark mode: the `--stage confirm` verdict gates instead): ship only if the new version **wins or ties every scenario, and wins at least one**. A version that wins big on one case and loses on another has traded one failure for a different one — that is not an improvement, and the aggregate delta will hide it.
 
 ---
 
@@ -143,12 +143,12 @@ Report recall and precision per split (train and held-out) plus the specific mis
 
 ## Benchmark mode
 
-Trigger when the user asks to benchmark, track regression, or gate on trend. Benchmark mode extends the phases with repeated trials and a persisted trend store.
+Trigger when the user asks to benchmark, track regression, or gate on trend.
 
 MANDATORY READ: [`references/benchmarking.md`](references/benchmarking.md) before running — trial protocol, aggregation formulas, gating thresholds, and the trial-results + `benchmark.json` schemas live there. Do NOT load it for a plain single-run eval.
 
 - **Trials** — each eval runs N times (default 3). A candidate change gates in two stages: `--stage screen` at 2, then `--stage confirm` at 3. Per eval, spawn all N trial-pairs (2N subagents) in ONE message, drain that eval's notifications capturing `<usage>` per Phase 2, then move to the next eval. Never spawn every eval's trials at once.
-- **Aggregate** — `node scripts/aggregate-benchmark.cjs --trials <scratch.json> --artifact <path> --state .ai-forge` returns per-eval mean/std-dev, flaky and discrimination flags, deltas vs prior, lifecycle, and a gate verdict; `--candidate`, `--mode library`: `references/benchmarking.md`. If it **cannot run** (no `node`, script missing, usage error), report the raw per-trial results with `⚠ no aggregate — validator unavailable: <reason>` and do not hand-compute a gate verdict; a gate verdict is a claim about statistical significance and must not be estimated. A verdict of FAIL always blocks.
+- **Aggregate** — from the repo root, `node <skill-dir>/scripts/aggregate-benchmark.cjs --trials <scratch.json> --artifact <path> --state .ai-forge` returns per-eval mean/std-dev, flaky and discrimination flags, deltas vs prior, lifecycle, and a gate verdict; `--candidate`, `--mode library`: `references/benchmarking.md`. If it **cannot run** (no `node`, script missing, usage error), report the raw per-trial results with `⚠ no aggregate — validator unavailable: <reason>` and do not hand-compute a gate verdict; a gate verdict is a claim about statistical significance and must not be estimated. A verdict of FAIL always blocks.
 - **Persist** — `--state` writes `.ai-forge/benchmarks/<artifact-name>.json` and appends `.ai-forge/history/<artifact-name>.json`; commit both.
 - **Report** — Phase 5 table with mean±std-dev columns plus `mechanism` and the gate verdict. On gate fail, verdict is "regressed — not ready". On `lifecycle.retire_recommended`, ask the user.
 
@@ -158,10 +158,10 @@ MANDATORY READ: [`references/benchmarking.md`](references/benchmarking.md) befor
 
 - **NEVER spawn a trial's with_artifact and baseline runs sequentially**
   **Instead:** Both arms of each trial in the same message. In benchmark mode, all N trial-pairs for one eval go in one message; different evals may batch sequentially.
-  **Why:** Spawning every eval's trials at once floods notifications and makes per-arrival `<usage>` capture unreliable.
+  **Why:** Arms run apart see different load; every eval at once floods notifications and makes `<usage>` capture unreliable.
 
 - **NEVER report a single trial as a benchmark**
-  **Instead:** Run at least N=3 trials so mean and std-dev are meaningful.
+  **Instead:** In benchmark mode run at least N=3 trials so mean and std-dev are meaningful.
   **Why:** A lone pass_rate looks precise but hides flakiness — a skill that truly passes a third of the time can read 100% or 0% on one trial.
 
 - **NEVER weaken a scenario that a with-artifact run failed**
@@ -175,10 +175,6 @@ MANDATORY READ: [`references/benchmarking.md`](references/benchmarking.md) befor
 - **NEVER write subjective assertions** ("output is clear", "well-formatted", "thorough")
   **Instead:** Verifiable from the text: "output includes 'Phase 1' heading", "no NEVER rule missing a WHY clause"
   **Why:** Subjective assertions give the assayer no ground truth.
-
-- **NEVER use different prompts for the with and baseline runs**
-  **Instead:** Identical prompt — only the artifact instruction differs.
-  **Why:** Prompt variation confounds the delta.
 
 - **NEVER accept assayer output with non-standard field names**
   **Instead:** Require `text`, `passed`, `evidence` exactly — reject `name`, `met`, `details`, or others.

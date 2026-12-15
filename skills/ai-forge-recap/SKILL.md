@@ -13,7 +13,7 @@ Audit a skill or agent by reading its actual implementation and reporting what i
 
 Use the path provided. Given only a name, resolve it under each platform root (`.claude`, `.github`, `.codex`, `.gemini`, `.agents`, in that order; first match wins) — `<root>/skills/<name>/SKILL.md`, then `<root>/agents/<name>.*`. `<skills root>` below is the `skills` directory that holds the target. If not found, report "Not found" and stop.
 
-For skills: also read every `references/` file the body tells the agent to load, with or without a condition (`MANDATORY — READ`, `READ when …`) — behaviors that live outside the main body still count.
+For skills: also read every `references/` file the body tells the agent to load, with or without a condition (`MANDATORY — READ`, `READ when …`) — NEVER rules, decision trees, and phase logic often live there, and behaviors outside the main body still count.
 
 If a `references/` directory exists and the body has no load instruction for any file in it, include this note in **Undeclared behaviors**: "references/ directory present but no load triggers — possible Orphan References pattern."
 
@@ -43,6 +43,18 @@ Also scan for **undeclared behaviors**: things the body does that the descriptio
 **Short targets** (<15 lines body): Focus on scope accuracy over exhaustive four-claim comparison. A minimal body with a matching description is Aligned — don't manufacture drift from brevity.
 
 **Before writing your verdict, ask:** *Would an agent picking from descriptions alone make the right call?* If the description would misroute, that's Significant drift regardless of how small the wording gap appears.
+
+---
+
+## Verdict Criteria
+
+**Aligned**: All four claims hold, nothing undeclared changes routing or what a user expects, and every action in the table has a governing rule.
+
+**Minor drift**: Description is imprecise but not misleading. The artifact would still be selected for the right task.
+
+**Significant drift**: Description would cause the artifact to be selected for the wrong task, OR the agent would miss a key behavior because the description omits it, OR an action in the rule-to-action table is Ungoverned, OR the bundle has a capability the description does not imply — routing may be right and the user is still misled.
+
+An *incomplete* description (missing behaviors) differs from a *wrong* description (claiming behaviors that don't exist). Flag both, label them separately.
 
 ---
 
@@ -84,56 +96,7 @@ Done when each of the four claims has a line and every section holds a finding o
 
 ## Post-Recap Actions
 
-After writing the recap block, classify the findings into two buckets:
-
-- **Frontmatter drift**: discrepancies in the `name` or `description` fields
-- **Body drift**: behavioral discrepancies, undeclared behaviors or capabilities, Ungoverned actions, and notes such as Orphan References
-
-If neither bucket has findings, output "No drift found." and stop — do not show the action menu. With no user present, print the recap and stop.
-
-Otherwise, show only the options relevant to what was found:
-
-```text
-(f)ix frontmatter — apply corrected name/description fields via ai-forge-apply  [only if frontmatter drift]
-(u)pdate body     — hand off to ai-forge-update with drift loaded               [only if body drift]
-(j)udge           — run ai-forge-judge for quality scoring                       [always]
-(r)eview          — run ai-forge-review for interactive design check             [agents only]
-```
-
-### (f) Fix frontmatter
-
-Produce a numbered findings list covering only the drifted fields. Each item must include the current value and the corrected value:
-
-```text
-1. name: "<current>" → "<corrected>"
-2. description: "<current>" → "<corrected>"
-```
-
-Then invoke `ai-forge-apply` on that list.
-
-### (u) Update body
-
-Invoke `ai-forge-update` and pass the recap output as pre-loaded context. State explicitly that Phase 0 is already complete so ai-forge-update skips directly to Phase 1 change elicitation.
-
-### (j) Judge
-
-Invoke `ai-forge-judge` on the recapped artifact.
-
-### (r) Review
-
-Invoke `ai-forge-review` on the recapped agent. Only available for agent definitions.
-
----
-
-## Verdict Criteria
-
-**Aligned**: All four claims hold, nothing undeclared changes routing or what a user expects, and every action in the table has a governing rule.
-
-**Minor drift**: Description is imprecise but not misleading. The artifact would still be selected for the right task.
-
-**Significant drift**: Description would cause the artifact to be selected for the wrong task, OR the agent would miss a key behavior because the description omits it, OR an action in the rule-to-action table is Ungoverned, OR the bundle has a capability the description does not imply — routing may be right and the user is still misled.
-
-An *incomplete* description (missing behaviors) differs from a *wrong* description (claiming behaviors that don't exist). Flag both, label them separately.
+No drift, no undeclared item, no Ungoverned action → output "No drift found." and stop. With no user present, print the recap and stop. Otherwise **READ [`references/post-recap.md`](references/post-recap.md)** and offer the actions it lists.
 
 ---
 
@@ -142,10 +105,6 @@ An *incomplete* description (missing behaviors) differs from a *wrong* descripti
 - **NEVER start your "body actually does" summary by paraphrasing the description**
   **Instead:** Read the body first, form an independent summary, then compare to the description.
   **Why:** Starting from the description anchors you to its framing — you'll miss drift because your summary will match it by construction.
-
-- **NEVER skip MANDATORY READ reference files**
-  **Instead:** Load them before forming your assessment.
-  **Why:** Key behaviors — NEVER rules, decision trees, phase logic — often live in references, not the main body.
 
 - **NEVER mark a description as "wrong" when it's merely "incomplete"**
   **Instead:** Label each discrepancy explicitly: *incomplete* vs. *wrong*.
