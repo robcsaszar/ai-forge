@@ -10,6 +10,8 @@ What an eval run must record before its pass rate means anything about the artif
 - [Two-stage gate](#two-stage-gate)
 - [Reproduce check](#reproduce-check)
 - [Co-load case](#co-load-case)
+- [Library mode](#library-mode)
+- [Observed actions](#observed-actions)
 - [Lifecycle](#lifecycle)
 
 ## Was the artifact read
@@ -57,7 +59,9 @@ For a candidate change to an existing artifact (baseline = snapshot of the curre
 
 Keep a change only on `retain`. A change that helps one eval and degrades another is rejected — the aggregate hides the trade.
 
-A rejected variant that fixed one eval is still information. Keep it in the scratch directory as a refinement candidate when the next attempt builds on it; only the retained version replaces the artifact.
+A rejected variant that fixed one eval is still information. Aggregate it with `--candidate <id>`: the run is stored under `.ai-forge/candidates/<artifact>/<id>.json` with the assertions it `fixed` and `broken` against the active benchmark, and the active benchmark and history stay untouched. `partial_repair: true` marks a candidate that fixed something and broke something — the next attempt takes its fixed steps and leaves the rest. Only a version with a `confirm` pass replaces the artifact; a candidate file is never a release.
+
+**What to repair first.** With history, each eval carries `priority` = |its pass rate − the artifact's long-run success rate|, and `summary.priority_order` lists evals by it. The eval furthest from the artifact's norm is the most informative one: start there, not at the lowest score. Give each eval a `category` so `by_category` shows whether a change moved one kind of task or all of them.
 
 ## Reproduce check
 
@@ -82,6 +86,33 @@ When `ai-forge-audit` reports a same-job pair, a single-skill eval cannot see th
 - Pass means rules from both sides hold in the same output.
 
 Takeover shows as every assertion from one skill passing and every assertion from the other failing. This case is the acceptance test for a merge or a joint worked example.
+
+## Library mode
+
+The with-artifact arm hands the model one skill. A deployed skill competes with every other installed skill, and with memory. Three access levels, each a harder test:
+
+| Arm | The run gets | Measures |
+|---|---|---|
+| `with_artifact` | This skill, with an instruction to use it | Whether the content works once read |
+| `natural` | This skill installed, no instruction | Whether the description triggers |
+| `library` | The whole installed roster, no instruction | Whether it triggers against competitors, and whether a competitor's rules interfere |
+
+A `library` trial records `skill_read` and `opened_first` — the name of the first skill the run opened, or `null`. Add `"memory": "on"` or `"off"` when the harness has a memory feature and you ran both.
+
+`--mode library` turns the arm into a gate: it fails when an eval has no library trial, when under half the library trials read the skill (trigger miss — fix the description, not the body), or when the library pass rate is more than `--max-regression` below the with-artifact rate (interference — find the competitor in `misrouted` and resolve it as a same-job conflict). A memory-on rate under the memory-off rate is a routing warning.
+
+Opt-in. Run it only where the harness discovers skills by itself in the spawned run; a subagent that is handed a list of skill files is a `natural` arm with extra text, and the number means nothing. Say which one you ran.
+
+## Observed actions
+
+To pair the static capability scan with what a run did, record on each non-baseline trial:
+
+```json
+"observed": { "commands": ["curl", "git push"], "network": ["api.example.com"],
+              "writes_outside": ["~/.config/x"], "env_reads": ["API_TOKEN"] }
+```
+
+Take the values from the transcript or a tool-call hook log, not from the run's own summary. Then `node <skills root>/ai-forge-audit/scripts/scan-repo.cjs --trace <trials.json> --skill <name>` reports what was observed and not declared. Runs with no `observed` field are reported as not traced.
 
 ## Lifecycle
 

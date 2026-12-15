@@ -8,7 +8,7 @@ This repo publishes the `ai-forge` skill pack: eight skills covering the lifecyc
 
 - One directory per skill under `skills/<name>/`, `name:` in frontmatter matching the directory name exactly.
 - Each skill's full directory ships as-is: `SKILL.md` plus any `references/`, `assets/`, `agents/`, `evals/`, or `scripts/` it depends on. Don't split a skill across a partial copy.
-- Three skills ship a `scripts/` directory: `ai-forge-create/scripts/validate-metadata.cjs`; `ai-forge-audit/scripts/check-ecosystem.cjs`, `scan-repo.cjs`, and `log-skill-open.cjs`; and `ai-forge-eval/scripts/aggregate-benchmark.cjs`. `ai-forge-audit/evals/files/make-fixture.cjs` builds the audit eval fixture. All are zero-dependency Node scripts with no network calls. Skill state lives in a `.ai-forge/` sidecar in the user's repo, never inside a skill. See [`SAFETY.md`](SAFETY.md) for the current, verified description of each.
+- Four skills ship a `scripts/` directory: `ai-forge-create/scripts/validate-metadata.cjs`; `ai-forge-audit/scripts/check-ecosystem.cjs`, `scan-repo.cjs`, and `log-skill-open.cjs`; `ai-forge-eval/scripts/aggregate-benchmark.cjs`; and `ai-forge-update/scripts/prior-guard.cjs`. `ai-forge-audit/evals/files/make-fixture.cjs` builds the audit eval fixture. All are zero-dependency Node scripts with no network calls. Skill state lives in a `.ai-forge/` sidecar in the user's repo, never inside a skill. See [`SAFETY.md`](SAFETY.md) for the current, verified description of each.
 - Skill bodies stay under 200 lines and ~1,800 words. Reference files over 300 lines carry a `## Contents` TOC.
 
 ## Judgment boundaries

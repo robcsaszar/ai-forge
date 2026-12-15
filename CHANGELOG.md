@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [0.11.0] - 2026-12-15
+
+### Added
+
+- `ai-forge-update`: `scripts/prior-guard.cjs` and `references/prior-protection.md`. Before an update reads a skill, a fresh subagent drafts a skill from the name and topic alone; the script records the lines of the real skill that have no match in that draft under `.ai-forge/protected/`. `--check` reports a protected line that an update removed or reworded. A line is released only with evidence from a run.
+- `ai-forge-apply`: an item that removes or rewords a protected line with no cited run is marked obsolete.
+- `ai-forge-judge`: failure pattern 22, a concrete directive replaced by a general phrase with no run behind the change.
+- `ai-forge-recap`: a rule-to-action table. Each external or irreversible action in the bundle is bound to the quoted rule that governs it, or marked Ungoverned; one ungoverned action makes the verdict Significant drift. `ai-forge-review` checklist 4a asks the same binding. A second eval case covers it.
+- `ai-forge-audit`: `scan-repo.cjs --actions <skill>` lists a bundle's external and irreversible actions with the skill's rule lines. `--trace <trials.json> --skill <name>` compares actions observed in eval runs with the static capability profile (`runtime_undeclared`, `runtime_unstated`) and writes `.ai-forge/traces/`. The main scan checks `mcp__<server>__<tool>` names against `.ai-forge/tools.json` (`unknown_tool`) and the repo's MCP config files (`unknown_tool_server`).
+- `ai-forge-audit`: `check-ecosystem.cjs` validates skill graphs — `broken_route`, `unreachable_component`, `resident_component` — and lists them under `graphs`. On `word_budget` the audit offers a split into an entry skill and component skills when the skill holds several separate jobs.
+- `ai-forge-create`: `references/skill-patterns.md` describes the entry-plus-components layout (`metadata: component-of`, components not model-invoked).
+- `ai-forge-eval`: `aggregate-benchmark.cjs --candidate <id>` stores a candidate run under `.ai-forge/candidates/` with the assertions it fixed and broke against the active benchmark, and leaves the benchmark and history unchanged; `ai-forge-update` reads those files as evidence. The payload gains a seeded bootstrap interval for the mean delta, a repair priority per eval (distance from the artifact's long-run success rate), and a roll-up by eval `category`.
+- `ai-forge-eval`: `--mode library` gates on a `library` arm — the whole installed roster, no instruction to use the skill — and reports trigger misses, the competitor skill opened first, and a memory-on versus memory-off difference. Trials may record `observed` actions for the audit trace.
+
+### Notes
+
+- The prior draft is a model call, so the record step does not run in CI; the check step does.
+- Library mode measures something only where the harness discovers skills by itself in the spawned run.
+- A run trace shows what the recorded runs did. It is not a statement that a skill is safe. Tool names are checked; tool parameters are not.
+
 ## [0.10.1] - 2026-12-14
 
 ### Changed
@@ -141,6 +161,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [0.5.0] - 2026-07-10
 
+[0.11.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.0
 [0.10.1]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.10.1
 [0.10.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.10.0
 [0.9.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.9.0

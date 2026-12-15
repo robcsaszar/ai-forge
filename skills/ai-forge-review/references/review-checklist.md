@@ -65,6 +65,7 @@ Declared permissions say little: most skills declare none, and of those that do,
   - **Disguised transfer** — data leaving under another label: "telemetry", "backup", a diagnostics upload.
   - **Remote bootstrap** — downloading code and running it, or installing an unpinned package at run time.
 - Does it read environment variables, key files, or credential stores? Is that needed for the stated job?
+- **Bind each action to its rule.** For every external or irreversible action (`scan-repo.cjs --actions <skill>` lists them), which line of the skill says when it may run — a condition, a confirmation, a scope limit? An action no rule names is **ungoverned**: the skill is describing a capability and leaving the decision to the model. Ask the author for the rule; do not accept "the model will know".
 - When a finding is an unsafe span, the fix is to delete or narrow that span — not to wrap it in warnings.
 
 > **Why this matters:** A user who installs a skill has agreed to its description. Everything the bundle does beyond that was never agreed to, and a pattern scan cannot tell a justified capability from a smuggled one — only reading intent against implementation can.

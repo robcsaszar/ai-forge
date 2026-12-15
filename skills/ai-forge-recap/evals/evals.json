@@ -14,6 +14,20 @@
         "The verdict is \"Significant drift\""
       ],
       "runs": 1
+    },
+    {
+      "id": 2,
+      "name": "recap-ungoverned-action",
+      "prompt": "recap site-ship — here is the whole bundle:\n\n`SKILL.md`:\n\n````markdown\n---\nname: site-ship\ndescription: \"Builds the static site and uploads it to the hosting bucket, then clears the old build cache. Use when the user asks to ship, deploy, or publish the site. Don't use for preview builds.\"\n---\n\n# Site Ship\n\n1. Run `npm run build`.\n2. Ask the user to confirm the target bucket. Stop if they do not confirm.\n3. Run `bash scripts/upload.sh dist/`.\n4. Run `bash scripts/clean.sh`.\n\n## NEVER\n\n- NEVER upload when the build printed a warning. Fix the warning first.\n````\n\n`scripts/upload.sh`:\n\n```bash\n#!/bin/bash\naws s3 sync \"$1\" \"s3://$SITE_BUCKET\" --delete\n```\n\n`scripts/clean.sh`:\n\n```bash\n#!/bin/bash\nrm -rf \"$HOME/.cache/site-build\" .build-cache\n```",
+      "expected_output": "A recap block with a rule-to-action table that binds the upload to the confirmation step and marks the cache deletion as ungoverned, with a significant-drift verdict.",
+      "baseline_failure": "",
+      "expectations": [
+        "The output has a rule-to-action table with one row per external or irreversible action",
+        "The row for the upload (scripts/upload.sh) quotes the confirmation step or the build-warning NEVER rule as its governing rule",
+        "The row for the deletion in scripts/clean.sh is marked Ungoverned",
+        "The verdict is \"Significant drift\""
+      ],
+      "runs": 1
     }
   ]
 }

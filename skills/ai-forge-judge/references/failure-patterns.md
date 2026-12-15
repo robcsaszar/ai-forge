@@ -1,6 +1,6 @@
 # Common Failure Patterns
 
-Failure patterns for all prompt types. Patterns 1–9 apply primarily to Skills. Patterns 10–13 apply to agent definitions / system prompts. Patterns 14–15 apply to bash/shell guidance. Patterns 16–21 apply to any artifact that lives in a repository beside other artifacts.
+Failure patterns for all prompt types. Patterns 1–9 apply primarily to Skills. Patterns 10–13 apply to agent definitions / system prompts. Patterns 14–15 apply to bash/shell guidance. Patterns 16–22 apply to any artifact that lives in a repository beside other artifacts.
 
 ---
 
@@ -240,4 +240,19 @@ Root cause: Rewriting without run feedback pulls the text toward what the model 
             have written anyway. The non-obvious expert knowledge is what gets smoothed out
 Fix: Treat [E] content as load-bearing. Change it only on evidence from a run, and
      re-run the eval suite after the change
+```
+
+### Pattern 22: The Regressed Prior
+
+```text
+Symptom: A revision replaced an exact flag, number, path, or step order with a general
+         phrase ("validate the input", "use the right options"), and no run is cited
+Root cause: The line was outside what the model writes by default, so a rewrite with no
+            run feedback pulled it back to the default. The directive was the skill's value
+Fix: Restore the literal. Change it only on a run that read the skill and shows the
+     line fails or changes nothing
+Detect: ai-forge-update prior-guard.cjs --check — protected_line_removed,
+        protected_line_changed. With no record, compare against the previous revision
+Do not: recommend generalizing a concrete directive as an improvement. A finding that
+        asks for it must name the run behind it
 ```

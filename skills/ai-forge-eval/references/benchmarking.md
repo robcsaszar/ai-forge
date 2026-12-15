@@ -46,6 +46,7 @@ Defaults (override via script flags):
 | Bypass | — | — | no with-artifact trial of an eval has `skill_read: true` while at least one has `false` |
 | Net gain | `--stage` | off | with a stage set: summary delta ≤ 0, or any eval's delta < −`max_regression` |
 | Stage trials | `--stage` | off | fewer than 2 (`screen`) or 3 (`confirm`) trials per arm |
+| Library | `--mode library` | off | an eval has no `library` trial; library read rate < 0.5; or with-artifact minus library pass rate > `max_regression` |
 
 At `--stage screen` the minimum-pass-rate and flaky gates are skipped: two trials cannot carry them. Stage verdicts are `proceed` / `stop` and `retain` / `reject`. See [`measurement.md`](measurement.md) for when to use each.
 
@@ -89,6 +90,8 @@ Write the captured trials to a scratch JSON, then pass its path to the script:
 
 `skill_read` is `true`, `false`, or `null` (unknown) on `with_artifact` and `natural` trials. `arm` may also be `"natural"` — the artifact installed, no instruction to use it. Natural trials feed `routing_warnings` and never the gate. Trial files without `skill_read` still aggregate; their `mechanism` is `unmeasured`.
 
+Optional fields: `category` on an eval (free text; rolled up in `by_category`); `arm: "library"` trials with `skill_read`, `opened_first`, and `memory` (`"on"`/`"off"`); `observed` on any non-baseline trial. [`measurement.md`](measurement.md) defines them.
+
 `expectations` is optional but worth including — it is the per-assertion grading from the assayer, verbatim (`text`, `passed`, `evidence`). When present in both arms, the script classifies each assertion by whether it actually discriminates between them:
 
 | Verdict | Meaning |
@@ -129,6 +132,8 @@ Non-discriminating assertions are the quiet failure: a suite made of them report
 }
 ```
 
+The payload also carries, when the inputs allow: `summary.delta_interval` (95% bootstrap interval of the mean delta over evals, 2,000 resamples, `--seed` fixes it; needs ≥ 2 evals — an interval that spans 0 means the lift is not shown, whatever the mean), `summary.priority_order` and per-eval `priority` (needs history), `by_category`, `library` (with `--mode library` or library trials), and `candidate` (with `--candidate`).
+
 ## Running the aggregate script
 
 ```bash
@@ -141,4 +146,6 @@ node scripts/aggregate-benchmark.cjs \
 - `--state <dir>` reads the prior run from `<dir>/benchmarks/<artifact-name>.json`, writes the new payload there, and appends the run to `<dir>/history/<artifact-name>.json`. State lives in the sidecar, never in the artifact directory.
 - Without `--state` the script writes nothing: the payload prints to stdout only, `--prior <file>` names the comparison run, and there is no `lifecycle` block.
 - `stage` and `lifecycle` appear in the payload only when `--stage` and `--state` are passed.
+- `--candidate <id>` (needs `--state`) writes only `<dir>/candidates/<artifact-name>/<id>.json`: per-eval `fixed` and `broken` assertion lists against the active benchmark, and `candidate.partial_repair` / `candidate.promote`. The active benchmark, the history, and the lifecycle are not written. `promote` is true only with `--stage confirm`, a passed gate, and nothing broken.
+- `--mode library` adds the library gate. Any other `--mode` value, or a `--candidate` id outside `[A-Za-z0-9._-]`, exits 2.
 - Errors (bad JSON, missing artifact) go to stderr with exit 1.

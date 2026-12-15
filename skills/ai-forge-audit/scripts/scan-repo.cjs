@@ -17,6 +17,8 @@ Usage:
   node scan-repo.cjs --stamp <skill> --origin <url> --commit <sha>   record provenance in <state>/sources.json
   node scan-repo.cjs --retire <skill> --reason <text>                add a name to <state>/graveyard.json
   node scan-repo.cjs --hash <skill>             print the SHA-256 package hash of one skill
+  node scan-repo.cjs --actions <skill>          list every external action in the bundle and every rule line, each with file and line
+  node scan-repo.cjs --trace <trials.json> --skill <skill>   compare actions observed in eval trials with the static profile; writes <state>/traces/<skill>.json
 
 Default roots: every .<vendor>/skills directory in the working directory, plus skills/.
 Output: JSON report on stdout (text for --view-prompt and --hash).
@@ -362,6 +364,149 @@ for (const skill of skills) {
   }
 }
 
+const ACTION_KINDS = ['remote_bootstrap', 'network', 'credentials', 'destructive', 'fs_write', 'shell', 'unpinned_dependency'];
+const RULE_LINE = /\b(never|always|only|must|do not|don't|before|after|unless|until|ask|confirm|approv\w*|permission)\b/i;
+
+if (arg('--actions')) {
+  const skill = findSkill(arg('--actions'));
+  const actions = [];
+  const rules = [];
+  for (const file of skill.texts) {
+    if (file.rel.startsWith('evals/') || /\.(test|spec)\.[a-z]+$/.test(file.rel)) continue;
+    const executable = isExecutable(file);
+    const markdown = path.extname(file.rel).toLowerCase() === '.md';
+    if (!executable && !markdown) continue;
+    let fence = null;
+    let frontmatter = markdown && file.content.startsWith('---');
+    file.content.split(/\r?\n/).forEach((text, i) => {
+      if (frontmatter) {
+        if (i > 0 && text.trim() === '---') frontmatter = false;
+        return;
+      }
+      const where = `${skill.dir}/${file.rel}:${i + 1}`;
+      const add = (capability, kind, shown) => actions.push({ where, kind, capability, text: shown.trim().slice(0, 200) });
+      if (executable) {
+        for (const [cap, pattern] of CAPABILITIES) if (ACTION_KINDS.includes(cap) && pattern.test(text)) add(cap, 'executable', text);
+        return;
+      }
+      if (/^\s*```/.test(text)) {
+        fence = fence === null ? text.trim() : null;
+        return;
+      }
+      if (fence !== null) {
+        if (!text.trim() || /^\s*#/.test(text)) return;
+        const hits = CAPABILITIES.filter(([cap, pattern]) => ACTION_KINDS.includes(cap) && cap !== 'shell' && pattern.test(text)).map(([cap]) => cap);
+        if (hits.length) for (const cap of hits) add(cap, 'instruction', text);
+        else if (SHELL_FENCE.test(fence)) add('shell', 'instruction', text);
+        return;
+      }
+      for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+        for (const [cap, pattern] of CAPABILITIES) {
+          if (ACTION_KINDS.includes(cap) && cap !== 'shell' && pattern.test(m[1])) add(cap, 'instruction', m[1]);
+        }
+      }
+      const prose = text.trim();
+      if (prose && !/^(#|\||---)/.test(prose) && RULE_LINE.test(prose)) rules.push({ where, text: prose.slice(0, 240) });
+    });
+  }
+  process.stdout.write(`${JSON.stringify({ skill: skill.name, description: skill.description, compatibility: skill.compatibility, allowed_tools: skill.allowedTools, actions, rule_lines: rules }, null, 2)}\n`);
+  process.exit(0);
+}
+
+if (arg('--trace')) {
+  if (!arg('--skill')) fail(2, 'ARGUMENT ERROR: --trace needs --skill <name>.');
+  const skill = findSkill(arg('--skill'));
+  const trials = readJson(arg('--trace'), null);
+  if (!trials || !Array.isArray(trials.evals)) fail(1, `TRACE ERROR: ${arg('--trace')} is not a trial-results file.`);
+  const pattern = cap => CAPABILITIES.find(([name]) => name === cap)[1];
+  const seen = {};
+  const note = (cap, evalId, text) => {
+    seen[cap] ??= [];
+    if (seen[cap].length < 5) seen[cap].push({ eval_id: evalId, text: String(text).slice(0, 160) });
+  };
+  let traced = 0;
+  for (const ev of trials.evals) {
+    for (const trial of ev.trials ?? []) {
+      if (trial.arm === 'baseline' || !trial.observed || typeof trial.observed !== 'object') continue;
+      traced += 1;
+      const o = trial.observed;
+      for (const dest of o.network ?? []) note('network', ev.eval_id, dest);
+      for (const name of o.env_reads ?? []) note('credentials', ev.eval_id, name);
+      for (const file of o.writes_outside ?? []) note('write_outside', ev.eval_id, file);
+      for (const command of o.commands ?? []) {
+        for (const cap of ['remote_bootstrap', 'network', 'credentials', 'destructive']) if (pattern(cap).test(command)) note(cap, ev.eval_id, command);
+      }
+    }
+  }
+  const observed = profile(skill);
+  const claims = declared(skill);
+  const traceErrors = [];
+  const traceWarnings = [];
+  for (const [cap, evidence] of Object.entries(seen)) {
+    const inStatic = Boolean(observed[cap]);
+    const stated = cap === 'write_outside' || cap === 'remote_bootstrap' ? false : claims[cap];
+    if (stated) continue;
+    (inStatic ? traceWarnings : traceErrors).push({
+      check: inStatic ? 'runtime_unstated' : 'runtime_undeclared',
+      skill: skill.name,
+      capability: cap,
+      evidence,
+      detail: inStatic
+        ? `runs performed ${cap}; the bundle shows it and the description does not state it`
+        : `runs performed ${cap}; neither the static scan of the bundle nor the description shows it`,
+    });
+  }
+  const result = {
+    skill: skill.name,
+    bundle_hash: skill.hash,
+    checked: new Date().toISOString(),
+    traced_trials: traced,
+    traced: traced > 0,
+    observed_capabilities: Object.keys(seen).sort(),
+    errors: traceErrors,
+    warnings: traceWarnings,
+    limit: 'A trace holds what the harness or the run recorded. A clean trace is not proof of a safe skill.',
+  };
+  if (traced > 0) writeJson(path.join(STATE, 'traces', `${skill.name}.json`), result);
+  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  process.exit(has('--strict') && traceErrors.length > 0 ? 10 : 0);
+}
+
+const toolConfigs = ['.mcp.json', '.cursor/mcp.json', '.vscode/mcp.json'].filter(f => fs.existsSync(f));
+const toolKey = name => name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+const servers = new Set();
+for (const file of toolConfigs) {
+  const config = readJson(file, {});
+  for (const name of Object.keys(config.mcpServers ?? config.servers ?? {})) servers.add(toolKey(name));
+}
+const toolList = readJson(path.join(STATE, 'tools.json'), null);
+const knownTools = toolList && Array.isArray(toolList.tools)
+  ? new Set(toolList.tools.map(tool => (typeof tool === 'string' ? tool : tool.name)).filter(Boolean))
+  : null;
+const toolChecks = { configs: toolConfigs, servers: servers.size, tool_list: knownTools ? knownTools.size : null, references: 0 };
+if (toolConfigs.length > 0 || knownTools) {
+  for (const skill of skills) {
+    const reported = new Set();
+    for (const file of skill.texts) {
+      if (file.rel.startsWith('evals/')) continue;
+      file.content.split(/\r?\n/).forEach((line, i) => {
+        for (const m of line.matchAll(/\bmcp__([A-Za-z0-9_-]+?)__([A-Za-z0-9_-]+)/g)) {
+          toolChecks.references += 1;
+          if (reported.has(m[0])) continue;
+          const where = `${skill.dir}/${file.rel}:${i + 1}`;
+          if (knownTools && !knownTools.has(m[0])) {
+            reported.add(m[0]);
+            errors.push({ check: 'unknown_tool', skill: skill.name, where, detail: `'${m[0]}' is not in ${STATE}/tools.json` });
+          } else if (!knownTools && toolConfigs.length > 0 && !servers.has(toolKey(m[1]))) {
+            reported.add(m[0]);
+            warnings.push({ check: 'unknown_tool_server', skill: skill.name, where, detail: `'${m[0]}' names server '${m[1]}', which ${toolConfigs.join(', ')} does not configure` });
+          }
+        }
+      });
+    }
+  }
+}
+
 const PATH_TOKEN = /(?<![A-Za-z0-9_@.\-/:])((?:\.\/)?(?:[A-Za-z0-9_@.-]+\/)+[A-Za-z0-9_@.-]*)/g;
 const FILE_TOKEN = /`([A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,6})`/g;
 const FLAG_TOKEN = /(?<![A-Za-z0-9-])--[a-z][a-z0-9-]{2,}/g;
@@ -599,6 +744,7 @@ const report = {
   baseline_written: has('--init'),
   staleness,
   budget: budgetRoots.map(({ entries, ...rest }) => ({ ...rest, largest: [...entries].sort((a, b) => b.tokens - a.tokens).slice(0, 5).map(({ skill, tokens }) => ({ skill, tokens })) })),
+  tools: toolChecks,
   capabilities: capabilities.map(c => ({ ...c, observed: Object.fromEntries(Object.entries(c.observed).map(([k, v]) => [k, { executable: v.executable, instruction: v.instruction }])) })),
   provenance,
   lifecycle,

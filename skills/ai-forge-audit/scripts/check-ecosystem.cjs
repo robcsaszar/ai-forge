@@ -360,7 +360,56 @@ for (const a of artifacts) {
     warnings.push({
       check: 'word_budget',
       artifacts: [a.name],
-      detail: `SKILL.md body is ${a.words} words (budget ${WORD_BUDGET}) — the whole body loads on every invocation; move depth to references/`,
+      detail: `SKILL.md body is ${a.words} words (budget ${WORD_BUDGET}) — the whole body loads on every invocation; move depth to references/, or split the domain into an entry skill and component skills`,
+    });
+  }
+}
+
+// ── 7. Skill graphs (entry skill + component skills) ──────────────────────────
+// A component names its entry skill in frontmatter: metadata → component-of: <entry>.
+
+const graphs = new Map();
+for (const a of artifacts) {
+  for (const m of a.body.matchAll(/\]\((\.\.\/[A-Za-z0-9._-]+\/SKILL\.md)[)#]/g)) {
+    if (!fs.existsSync(path.join(a.dir, m[1]))) {
+      errors.push({
+        check: 'broken_route',
+        artifacts: [a.name],
+        detail: `SKILL.md routes to '${m[1]}' but that skill does not exist`,
+      });
+    }
+  }
+
+  const parent = a.frontmatter.match(/^\s+component-of:\s*["']?([A-Za-z0-9._-]+)["']?\s*$/m);
+  // eslint-disable-next-line no-continue
+  if (!parent) continue;
+  const entry = artifacts.find(e => e.root === a.root && (e.name === parent[1] || e.dirName === parent[1]));
+  if (!entry) {
+    errors.push({
+      check: 'broken_route',
+      artifacts: [a.name],
+      detail: `component-of names '${parent[1]}' but no such skill exists under ${a.root}`,
+    });
+    // eslint-disable-next-line no-continue
+    continue;
+  }
+  if (!graphs.has(entry.name)) graphs.set(entry.name, { entry: entry.name, root: entry.root, components: [], words: entry.words });
+  const graph = graphs.get(entry.name);
+  graph.components.push(a.name);
+  graph.words += a.words;
+  const named = new RegExp(`(^|[^A-Za-z0-9._-])${a.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9._-])`);
+  if (!named.test(entry.body)) {
+    errors.push({
+      check: 'unreachable_component',
+      artifacts: [a.name, entry.name],
+      detail: `'${a.name}' is a component of '${entry.name}' but the entry skill never names it — no route reaches it`,
+    });
+  }
+  if (!/^disable-model-invocation:\s*true\s*$/m.test(a.frontmatter)) {
+    warnings.push({
+      check: 'resident_component',
+      artifacts: [a.name],
+      detail: `component skill is auto-triggered — it adds resident tokens and competes with its entry skill '${entry.name}'; set disable-model-invocation: true where the harness supports it`,
     });
   }
 }
@@ -373,6 +422,7 @@ const report = {
   artifacts: artifacts.map(a => ({ name: a.name, root: a.root, words: a.words })),
   thresholds: { collision_jaccard: threshold, candidate_jaccard: candidateThreshold, word_budget: WORD_BUDGET },
   same_job_candidates: sameJobCandidates.slice(0, 25),
+  graphs: [...graphs.values()],
   errors,
   warnings,
   summary: {

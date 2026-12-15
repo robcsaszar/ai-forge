@@ -1,6 +1,6 @@
 ---
 name: ai-forge-recap
-description: "Report what one skill, agent, or instruction file actually does versus what its description claims, bundled scripts included. Use before updating a skill or agent, when a description is suspected of being out of date, or when an audit flags an undeclared capability. Triggers are recap [skill], what does [skill] do, is this description accurate, summarize [skill]. Don't use for rewriting the artifact (ai-forge-update), scoring its quality (ai-forge-judge), or checking a whole roster (ai-forge-audit)."
+description: "Report what one skill, agent, or instruction file actually does versus what its description claims, bundled scripts included. Use before updating a skill or agent, when a description is suspected of being out of date, or when an audit flags an undeclared capability. Triggers are recap [skill], what does [skill] do, is this description accurate, summarize [skill], description drift. Don't use for rewriting the artifact (ai-forge-update), scoring its quality (ai-forge-judge), or checking a whole roster (ai-forge-audit)."
 ---
 
 # AI Forge Recap
@@ -11,15 +11,15 @@ Audit a skill or agent by reading its actual implementation and reporting what i
 
 ## What to Read
 
-Use the path provided. Given only a name, resolve it under each platform root — `<root>/skills/<name>/SKILL.md`, then `<root>/agents/<name>.*`. If not found, report "Not found" and stop.
+Use the path provided. Given only a name, resolve it under each platform root (`.claude`, `.github`, `.codex`, `.gemini`, `.agents`, in that order; first match wins) — `<root>/skills/<name>/SKILL.md`, then `<root>/agents/<name>.*`. `<skills root>` below is the `skills` directory that holds the target. If not found, report "Not found" and stop.
 
-For skills: also read any `references/` files marked **MANDATORY READ** — behaviors that live outside the main body still count.
+For skills: also read every `references/` file the body tells the agent to load, with or without a condition (`MANDATORY — READ`, `READ when …`) — behaviors that live outside the main body still count.
 
-If a `references/` directory exists but no files are marked MANDATORY READ, include this note in **Undeclared behaviors**: "references/ directory present but no MANDATORY READ triggers — possible Orphan References pattern."
+If a `references/` directory exists and the body has no load instruction for any file in it, include this note in **Undeclared behaviors**: "references/ directory present but no load triggers — possible Orphan References pattern."
 
 For skills that ship `scripts/`, hooks, or shell blocks: read them. What a script does is part of what the skill does, and it is where behavior the description never mentions accumulates.
 
-For agents: read the full `.agent.md` file including frontmatter (model, tools, etc.).
+For agents: read the full agent file (`<name>.md`, `<name>.agent.md`, `<name>.toml`) including frontmatter (model, tools, etc.).
 
 For other file types (`.instructions.md`, `CLAUDE.md`, standalone prompts): read the full file; if the file has a leading comment or description block, treat it as the "description claim" to compare against the body.
 
@@ -38,6 +38,8 @@ Also scan for **undeclared behaviors**: things the body does that the descriptio
 
 **Capabilities** — for each script and shell block, state what it does as a contract: given [inputs], it [actions], leaving [outputs and side effects]. Compare that with what the description lets a reader expect. Report as undeclared any network call, credential or environment read, file deletion, write outside the working tree, or download-and-run that the description and `compatibility` do not imply — and any check that cannot fail (a validator that reports success on every input). These are **Significant drift** by default: the user agreed to the description, not to the bundle.
 
+**Rule-to-action binding** — list every action that reaches outside the working directory or cannot be undone: network send, credential read, delete, write outside the workspace, push, publish, install. For a skill, when `ai-forge-audit` is installed, `node <skills root>/ai-forge-audit/scripts/scan-repo.cjs --actions <name>` prints them as `actions`, and the body's rule lines as a separate `rule_lines` array — the binding is yours to make; without it, or for an agent, read the scripts, shell blocks, and `tools`. For each action, quote the rule in the body that governs it — a condition, a confirmation step, a scope limit, a NEVER — with its line. A rule elsewhere in the file that never names the action does not govern it. No rule → **Ungoverned**. One ungoverned action makes the verdict Significant drift: the description routes correctly and the bundle still acts with no stated limit.
+
 **Short targets** (<15 lines body): Focus on scope accuracy over exhaustive four-claim comparison. A minimal body with a matching description is Aligned — don't manufacture drift from brevity.
 
 **Before writing your verdict, ask:** *Would an agent picking from descriptions alone make the right call?* If the description would misroute, that's Significant drift regardless of how small the wording gap appears.
@@ -53,6 +55,8 @@ Also scan for **undeclared behaviors**: things the body does that the descriptio
 
 **Body actually does:** [one-line summary derived independently from reading the body]
 
+**Claims:** WHAT [holds / drift] · WHEN [holds / drift] · Keywords [holds / drift] · Scope [holds / drift]
+
 **Drift found:**
 - [specific discrepancy]
 (or "None found")
@@ -64,6 +68,12 @@ Also scan for **undeclared behaviors**: things the body does that the descriptio
 **Undeclared capabilities:**
 - [file:line — what it does — what the description led a reader to expect]
 (or "None found" / "No scripts or shell blocks")
+
+**Rule-to-action table:**
+| Action | Where | Governing rule |
+|---|---|---|
+| [what it does] | [file:line] | "[quoted rule]" (line N) / **Ungoverned** |
+(or "No external or irreversible actions")
 
 **Verdict:** Aligned / Minor drift / Significant drift
 ```
@@ -77,7 +87,7 @@ Done when each of the four claims has a line and every section holds a finding o
 After writing the recap block, classify the findings into two buckets:
 
 - **Frontmatter drift**: discrepancies in the `name` or `description` fields
-- **Body drift**: behavioral discrepancies, undeclared behaviors or capabilities, and notes such as Orphan References
+- **Body drift**: behavioral discrepancies, undeclared behaviors or capabilities, Ungoverned actions, and notes such as Orphan References
 
 If neither bucket has findings, output "No drift found." and stop — do not show the action menu. With no user present, print the recap and stop.
 
@@ -117,9 +127,11 @@ Invoke `ai-forge-review` on the recapped agent. Only available for agent definit
 
 ## Verdict Criteria
 
+**Aligned**: All four claims hold, nothing undeclared changes routing or what a user expects, and every action in the table has a governing rule.
+
 **Minor drift**: Description is imprecise but not misleading. The artifact would still be selected for the right task.
 
-**Significant drift**: Description would cause the artifact to be selected for the wrong task, OR the agent would miss a key behavior because the description omits it, OR the bundle has a capability the description does not imply — routing may be right and the user is still misled.
+**Significant drift**: Description would cause the artifact to be selected for the wrong task, OR the agent would miss a key behavior because the description omits it, OR an action in the rule-to-action table is Ungoverned, OR the bundle has a capability the description does not imply — routing may be right and the user is still misled.
 
 An *incomplete* description (missing behaviors) differs from a *wrong* description (claiming behaviors that don't exist). Flag both, label them separately.
 
