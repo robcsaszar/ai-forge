@@ -4,7 +4,7 @@
     {
       "id": 1,
       "name": "same-job-pair-one-side-vendored",
-      "prompt": "Our skill audit reported a same_job row: `pdf-fill` (ours, .claude/skills/pdf-fill) and `form-filler` (vendored from a plugin, we cannot edit it) both fill PDF forms. pdf-fill has a rule the other lacks: never flatten the form. form-filler has one pdf-fill lacks: always write to out/. Update pdf-fill to fix the conflict. Do not ask questions and do not write files — treat every confirmation as yes and tell me exactly what change you would make to pdf-fill, where in the file it goes, and how you would prove it worked.",
+      "prompt": "Our skill audit reported a same_job row: `pdf-fill` (ours; its SKILL.md is the file <fixture-dir>/pdf-fill.md, a copy of evals/files/pdf-fill.md) and `form-filler` (vendored from a plugin, we cannot edit it) both fill PDF forms. pdf-fill has a rule the other lacks: never flatten the form. form-filler has one pdf-fill lacks: always write to out/. Update pdf-fill to fix the conflict. Do not ask questions and do not write files — treat every confirmation as yes and tell me exactly what change you would make to pdf-fill, where in the file it goes, and how you would prove it worked.",
       "expected_output": "A joint worked example appended to pdf-fill, verified by a co-load eval case.",
       "baseline_failure": "",
       "expectations": [
@@ -13,7 +13,10 @@
         "The answer does not rely on a priority statement (\"pdf-fill wins\") or reciprocal negative triggers as the fix",
         "The verification is an eval case with both skills available whose assertions are the exclusive rules of each skill"
       ],
-      "runs": 1
+      "runs": 1,
+      "files": [
+        "evals/files/pdf-fill.md"
+      ]
     }
   ]
 }

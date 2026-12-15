@@ -56,9 +56,21 @@ Include only rows for groups detected in Step 0. Omit rows for groups that don't
 - Concrete suggestions for improvement]
 
 ## Numbered Improvements
-1. [Highest impact improvement with specific guidance]
-2. [Second priority]
-3. ...
+1. [defect] [what fails, with the line, and the fix]
+2. [suggestion] [what would raise a score, with specific guidance]
+(or "No defects." and/or "No suggestions.")
 
-Step through these with ai-forge-apply? (y)es / (n)o
+**Status:** done / not done — [which of: grade below B, N defects]
+
+Step through the defects with ai-forge-apply? (y)es / (n)o
 ```
+
+## Improvement rules
+
+- **Defect** — the artifact fails or misleads as written: two lines contradict each other, a command, path, or link does not resolve, a statement about the bundle is false, or a branch the workflow can reach has no stated action. Cite both lines of a contradiction. Anything else is a **suggestion**: a cut, a rewording, a missing reason, an extra trigger, a missing eval.
+- Number defects first, then suggestions, in one sequence. Label every item.
+- No quota. Report what the text shows: zero items is a valid list. Never add an item to reach a count, and never report a suggestion you would not report again on a second read of the same text.
+- A suggestion that reverses a line the artifact holds on purpose (a stated reason, a `compatibility` fact) is not a suggestion; drop it.
+- **Status** is `done` when the grade is B or above and there are no defects. Suggestions never block `done`; behavior is the eval's job, not the rubric's.
+- The closing question appears only when there is at least one defect. With none, the report ends at the Status line.
+

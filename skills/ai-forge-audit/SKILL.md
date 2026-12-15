@@ -1,12 +1,12 @@
 ---
 name: ai-forge-audit
-description: "Checks every skill in a repo as one roster — same-job conflicts, stale repo references, undeclared capabilities, standing token tax — and grades each skill and agent. Use when reviewing overall skill/agent quality, onboarding a repo that already has skills, finding where to invest improvement effort, or after bulk changes. Triggers are audit all skills, grade report, skill health check, where to focus, audit agents, stale skills, skill token budget, skill conflicts, skill security scan. Don't use for a single artifact — grading it is ai-forge-judge, checking its description is ai-forge-recap."
-compatibility: "Needs node. Staleness checks run read-only git commands. Writes only under .ai-forge/ (baseline, provenance, retired list, run traces); the optional usage-log hook appends there too. No network access."
+description: "Checks every skill in a repo as one roster — same-job conflicts, stale repo references, undeclared capabilities, standing token tax — and grades each skill and agent. Use when reviewing overall skill/agent quality, onboarding a repo that already has skills, finding where to invest improvement effort, or after bulk changes. Triggers are audit all skills, grade every skill, skill health check, which skill needs work first, audit agents, stale skills, skill token budget, skill conflicts, skill security scan. Don't use for a single artifact — grading it is ai-forge-judge, checking its description is ai-forge-recap."
+compatibility: "Needs node. Staleness checks run read-only git commands. Writes only under .ai-forge/ (baseline, provenance, retired list, run traces) and, when the user names one, the report file; the optional usage-log hook appends under .ai-forge/ too. No network access."
 ---
 
 # AI Forge Audit
 
-Run the deterministic roster and repository checks, then batch-run ai-forge-judge across every skill and agent in the repo. One consolidated report — findings, grades, priority order. No artifact is changed; the only files written are sidecar state under `.ai-forge/`, and only when the user asks to onboard, stamp, retire, or trace (the optional usage-log hook appends there too). Both scripts are local: no network access; `git` runs read-only.
+Run the deterministic roster and repository checks, then batch-run ai-forge-judge across every skill and agent in the repo. One consolidated report — findings, grades, priority order. No artifact is changed; the only files written are a report file the user names and sidecar state under `.ai-forge/`, the latter only when the user asks to onboard, stamp, retire, or trace (the optional usage-log hook appends there too). Both scripts are local: no network access; `git` runs read-only.
 
 | The user wants | Run |
 |---|---|
@@ -14,7 +14,7 @@ Run the deterministic roster and repository checks, then batch-run ai-forge-judg
 | To onboard a repo that has skills | Phase 0 with `--init`, the `triage` list, then stop |
 | Grades | Phases 0–3 |
 
-Requires the `ai-forge-judge` skill. If it is not available in this environment (no `ai-forge-judge` under any platform's `skills/` root, and invoking it fails), stop: "ai-forge-judge skill not found — install it before running audit."
+Grades (Phases 1–3) require the `ai-forge-judge` skill; a findings-only or onboarding run does not. If grades are wanted and it is not available in this environment (no `ai-forge-judge` under any platform's `skills/` root, and invoking it fails), stop: "ai-forge-judge skill not found — install it before running audit." Offer the findings-only run.
 
 ---
 
@@ -29,9 +29,9 @@ node <skill-dir>/scripts/check-ecosystem.cjs
 node <skill-dir>/scripts/scan-repo.cjs
 ```
 
-**MANDATORY — READ [`references/repo-scan.md`](references/repo-scan.md)** for the finding-to-action table, the sidecar layout, and the same-job confirmation step. Do NOT load [`references/ci-and-hooks.md`](references/ci-and-hooks.md) unless the user asks to wire CI, pre-commit, or the usage log.
+**MANDATORY — READ [`references/repo-scan.md`](references/repo-scan.md)** — its Findings and Confirming same-job candidates sections on every run; the sidecar layout, onboarding, skill graphs, residency tiers, and `--trace` only when the run touches them (`--init`, a graph or `slot_pressure` finding, a trace request). Do NOT load [`references/ci-and-hooks.md`](references/ci-and-hooks.md) unless the user asks to wire CI, pre-commit, or the usage log.
 
-`check-ecosystem.cjs` returns roster-level `errors` and `warnings` no per-artifact grade can see, plus `same_job_candidates`. `scan-repo.cjs` returns what the repository does to the roster — staleness, capabilities, resident token cost, provenance, lifecycle — and a `triage` order. The reference gives the meaning and the action for each check.
+`check-ecosystem.cjs` returns roster-level `errors` and `warnings` no per-artifact grade can see, plus `same_job_candidates`; `scan-repo.cjs` returns what the repository does to the roster, and a `triage` order.
 
 These are properties of the roster and the repo, not of any single artifact. Eight skills can each score an A while two of them do the same job, a third cites a file renamed last month, and a fourth ships a script that posts to a URL its description never mentions.
 
@@ -42,7 +42,7 @@ These are properties of the roster and the repo, not of any single artifact. Eig
 
 **Findings only.** When the user asks only about the roster or the repo — stale references, capabilities, token cost, conflicts — render the Phase 0 sections and stop. Phases 1–3 cost one judge run per artifact; run them when grades are wanted.
 
-Render the findings as `## Ecosystem` and `## Repository` sections above the grade summary, in the reply unless the user names a file. If a script is missing or errors, head its section with `⚠ checks skipped — validator unavailable: <reason>` and continue to Phase 1 — these checks are additive, not a gate, but their absence must be visible, since they are exactly what per-artifact grades cannot see.
+Render the findings as `## Ecosystem` and `## Repository` sections above the grade summary, in the reply unless the user names a file. If a script is missing or errors, head its section with `⚠ checks skipped — validator unavailable: <reason>` and continue to Phase 1 (on the findings-only path, stop after rendering) — these checks are additive, not a gate, but their absence must be visible, since they are exactly what per-artifact grades cannot see.
 
 ### Phase 1 — Discover
 
@@ -53,7 +53,7 @@ Discovery is **platform-agnostic** — scan every platform's roots, not just Cla
 
 For each root below, Glob with the listed `path` + `pattern`. A root that doesn't exist raises a `Directory does not exist` error — treat that as "no artifacts under this root" and continue to the next; it is not a failure.
 
-**Skills** — when `scan-repo.cjs` ran, its `triage` list is the skill list: one entry per skill with its `path`; apply the `.agents`/`.gemini` rule below to it. Findings and grades then cover the same skills. Only when the script did not run, Glob `pattern: */SKILL.md` for each `path`:
+**Skills** — when `scan-repo.cjs` ran, its `triage` list is the skill list: one entry per skill with its `path`; apply the `.agents`/`.gemini` rule below to it. Findings and grades then cover the same skills. Only when the script did not run, Glob `pattern: */SKILL.md` for each `path` the scripts would scan — every `.<vendor>/skills` directory at the repo root, plus `skills`; the usual ones:
 `.claude/skills` · `.github/skills` · `.codex/skills` · `.gemini/skills` · `.agents/skills` · `skills`
 
 **Agents** — `path` and `pattern` per platform:
@@ -73,10 +73,12 @@ If zero artifacts found across all roots: render the Phase 0 sections, then "No 
 
 If N > 10: output "About to run N evaluations — this may take several minutes. Proceed? (y/n)" and stop if denied. With no user present, proceed and say so in the report.
 
-For each discovered artifact: one at a time when N ≤ 10 or there is no subagent tool; otherwise one subagent per artifact in grade-only mode, at most five at once, with a status line as each returns: the judge's references then load outside this context, which holds only grade lines. Each subagent gets the same brief and the same model, so grades compare: "Run ai-forge-judge on <path>, grade only. Return the grade line and at most 5 numbered improvements, nothing else."
+For each discovered artifact: one at a time when N ≤ 10 or there is no subagent tool; otherwise one subagent per artifact in grade-only mode, at most five at once, with a status line as each returns: the judge's references then load outside this context, which holds only grade lines.
 
-1. Invoke `ai-forge-judge` on it and ask for "grade only". It returns a grade line — `<name> — <letter> (<score>/<max>, <pct>%)` — and the Numbered Improvements, with no full report: full reports for six or more artifacts flood the context.
-2. Record the name, the type (Skill / Agent), the grade line, and up to 5 Numbered Improvements (prefer compounding improvements — fixing X enables Y to score higher; deprioritize cosmetic when structural issues exist)
+- **In this context** — invoke `ai-forge-judge` on the artifact and ask for "grade only". It returns a grade line — `<name> — <letter> (<score>/<max>, <pct>%)` — and the Numbered Improvements, each labelled `[defect]` or `[suggestion]`, with no full report: full reports for six or more artifacts flood the context. Keep every defect and up to 3 suggestions (prefer compounding ones — fixing X enables Y to score higher).
+- **Subagents** — every subagent gets the same brief and the same model, the one this session runs on, named in the spawn call, so grades compare: "Run ai-forge-judge on <path>, grade only. Return the grade line, every defect, and at most 3 suggestions, compounding ones first, each labelled, nothing else." The orchestrator only records what returns.
+
+Either way, record the name, the type (Skill / Agent), the grade line, and the improvements.
 
 Emit a one-line status per artifact as each evaluation completes:
 
@@ -95,7 +97,7 @@ Sort results by grade ascending: F → D → C → B → A, by percentage ascend
 Split artifacts into two groups:
 
 - **Needs Work**: grade below B (< 80%)
-- **Passing**: grade B or above (≥ 80%)
+- **Passing**: grade B or above (≥ 80%); a passing artifact's defects go in its row
 
 Output a single markdown report. **MANDATORY — READ [`references/report-template.md`](references/report-template.md)** for its layout — on the findings-only path, use only its `## Ecosystem` and `## Repository` sections. It says when to omit a section. A Phase 0 error on a passing artifact stays in its Phase 0 section; the Passing row does not repeat it.
 

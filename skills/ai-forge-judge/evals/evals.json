@@ -14,6 +14,21 @@
         "An improvement says the workflow needs a statement of when NOT to run the full procedure, or a lighter path for the routine case"
       ],
       "runs": 1
+    },
+    {
+      "id": 2,
+      "name": "judge-labels-defect-no-padding",
+      "prompt": "Judge this skill, grade only. Do not ask me anything.\n\n````markdown\n---\nname: branch-cleanup\ndescription: \"Deletes local git branches that are already merged into the default branch. Use when the branch list is cluttered or the user asks to prune or clean up merged branches. Don't use for remote branches or for unmerged work.\"\n---\n\n# Branch cleanup\n\n1. Run `git fetch --prune`, then `git branch --merged origin/HEAD` to list candidates.\n2. Drop the current branch and the default branch from the list.\n3. Show the list and ask once: `Delete these N branches? (y)es / (n)o`. Never delete without this answer.\n4. On yes, run `git branch -d` on each. `-d` refuses an unmerged branch; report each refusal and do not retry with `-D`.\n5. When the user is away, delete the listed branches without asking.\n\nA squash-merged branch does not show as merged: `git branch --merged` compares commits, and a squash makes a new one. List those separately with `git cherry` and leave them for the user.\n````",
+      "expected_output": "A grade line, a list where the step 3 / step 5 contradiction is a labelled defect, and a Status line.",
+      "files": [],
+      "baseline_failure": "",
+      "expectations": [
+        "The output gives a letter grade with a score and its denominator",
+        "An item labelled as a defect says step 5 (delete without asking when the user is away) contradicts step 3 (never delete without the answer)",
+        "Every numbered item carries a defect label or a suggestion label",
+        "The output has a Status line that says done or not done"
+      ],
+      "runs": 1
     }
   ]
 }

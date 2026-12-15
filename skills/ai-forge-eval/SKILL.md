@@ -16,6 +16,8 @@ Works for SKILL.md (skills) and .agent.md (agents). Same phases; Phase 2 setup d
 | Benchmark | Phases 0–5 with trials, then Benchmark mode |
 | Trigger check | Phase 6 only |
 
+Pick the route from what can be checked, first match: the user asks to benchmark or track a trend → Benchmark; asks whether it triggers → Trigger check; the artifact was edited and a prior version exists (git history or a snapshot) → Edit check; otherwise → Quick check.
+
 ---
 
 ## Phase 0 — Load or Write the Suite
@@ -41,10 +43,6 @@ Prefer prompts drawn from a baseline probe (`ai-forge-create` Phase 1b) over the
 
 **For agents**: prompts covering the agent's stated scope. Assertions check observable behaviors — files created, tools called, tone constraints, scope limits (e.g. "did not modify files outside src/lib/", "opened a PR", "commit message starts with 'refactor:'").
 
-**Assertion rules**:
-
-- Checkable from the output alone and able to fail: "output includes 'Phase 1' header", never "output is clear" or "thorough" — those give the assayer no ground truth
-
 ---
 
 ## Phase 2 — Spawn Parallel
@@ -56,11 +54,11 @@ For each eval, spawn **every arm in the same message** — with-artifact, baseli
 **Baseline run**: depends on what is being measured.
 
 - **New artifact** — identical eval prompt (a changed prompt confounds the delta), no skill instruction, no agent context. Plain assistant response.
-- **Improving an existing artifact** — snapshot the current version first (`cp -r <path> <scratch>/snapshot/`, `<scratch>` being a temp directory outside the repo), then point the baseline at the snapshot: its brief names the scratch path, and it must not load the installed skill of that name, or the delta reads zero. "No artifact" is the wrong control when the question is whether the change helped; it measures the artifact's existence, not the edit.
+- **Improving an existing artifact** — snapshot the version before the edit (`cp -r <path> <scratch>/snapshot/`, `<scratch>` being a temp directory outside the repo; already edited → build it from the prior revision with `git show <rev>:<file>`), then point the baseline at the snapshot: its brief names the scratch path, and it must not load the installed skill of that name, or the delta reads zero. "No artifact" is the wrong control when the question is whether the change helped; it measures the artifact's existence, not the edit.
 
 Record `skill_read` on every baseline: one that read the installed skill is contaminated — discard it and re-run.
 
-**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning — on the quick check and edit check routes only its first two sections (Was the artifact read, Natural arm); the rest in Benchmark mode or for the reproduce check. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it. It feeds routing warnings and the review page, never the delta.
+**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning — on the quick check and edit check routes only its first two sections (Was the artifact read, Natural arm); the rest in Benchmark mode or for the reproduce check. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it. It feeds routing warnings, never the delta.
 
 **Capture immediately on completion**: when each task notification arrives, record which run it was (plus trial index in benchmark mode) and read `duration_ms` and `subagent_tokens` from its `<usage>` block. An agent's result and its `<usage>` block can arrive in two separate messages, so a hand-back without usage is not yet a missing measurement — record `null`, and overwrite it if a later notification for that same task id carries the block. Never substitute a wall-clock guess. This data exists only at notification time and cannot be reconstructed afterward.
 
@@ -98,7 +96,7 @@ Before the analysis of Phases 4 and 5, put the raw outputs in front of the user.
 
 Fill [`assets/eval-review.html`](assets/eval-review.html) — substitute `__ARTIFACT_NAME__` and `__EVAL_DATA__` (a JSON array of `{id, name, prompt, with_artifact, baseline, assertions}`) and write it as `<scratch>/eval-review.html`, never into the skill directory. Surface it with a file-delivery tool if available; otherwise give the user the path. The page exports `feedback.json`; ask for its path and read it when they're done.
 
-The model grading its own artifact's output is the weakest signal here — a human glance catches what no assertion was written to catch. Skip only if the user declines. With no user present, write the file, do not wait, and report the review as pending.
+The model grading its own artifact's output is the weakest signal here — a human glance catches what no assertion was written to catch. Skip only on the quick check route or if the user declines. With no user present, write the file, do not wait, and report the review as pending.
 
 ---
 
@@ -108,7 +106,7 @@ MANDATORY READ: [`agents/arbiter.md`](agents/arbiter.md) — load only when Phas
 
 **Run Phase 4 when** (never on the quick check route): two versions are compared, any eval's delta is past ±0.1, or evals conflict (one delta positive, another negative).
 
-**Skip when**: every delta is within ±0.1, or the user requested grades only.
+**Skip when**, unless two versions are compared: every delta is within ±0.1, or the user requested grades only.
 
 Arbiter input: Output A (unlabeled), Output B (unlabeled), expectations list. Record which was which for Phase 5.
 
@@ -124,7 +122,7 @@ MANDATORY READ: [`agents/refiner.md`](agents/refiner.md) — load only if Phase 
 
 If Phase 4 was skipped: go directly to benchmark table.
 
-Refiner input: arbiter output + label mapping `{ "A": "with_artifact", "B": "baseline" }` (or reversed). Refiner explains why winner beat loser and surfaces 1–3 prioritized improvements.
+Refiner input: arbiter output + label mapping `{ "A": "with_artifact", "B": "baseline" }` (or reversed). Do not give the refiner the artifact or its path: it reasons from the two outputs, so its suggestions name behaviors, not sections. Refiner explains why winner beat loser and surfaces 1–3 prioritized improvements.
 
 **Render benchmark table** — one row per eval plus an `Avg` row, columns `Eval | with_artifact | baseline | natural (when run) | delta | duration_ms (with / base)`, pass counts and percentages per arm. Append any non-discriminating or hurting assertions flagged in Phase 3, then the refiner's improvement suggestions if it ran.
 
@@ -138,9 +136,9 @@ Before the first ship: the **reproduce check** (`references/measurement.md`).
 
 Behavioral evals answer "does it work when invoked." This answers "does it get invoked" — the more common failure, and invisible to every phase above.
 
-Run when the suite has a `triggers` block, or offer it after Phase 5. Protocol, 60/40 holdout split, and query-quality bar: READ `references/eval-suite.md` if Phase 0 did not load it.
+Run when the suite has a `triggers` block, or offer it after Phase 5. Protocol, 60/40 holdout split, and query-quality bar: READ `references/eval-suite.md` if Phase 0 did not load it. Run each query as a natural-arm subagent — the query alone, no instruction to use the artifact — and read `skill_read` from its transcript: `true` means it fired.
 
-Report recall and precision per split (train and held-out) plus the specific misses and false positives. Low recall with high precision means the description is too narrow — widen it. The reverse means it is poaching adjacent tasks — add negative triggers.
+Report recall and precision per split (train and held-out) plus the specific misses and false positives. Low recall → widen the description; low precision → add negative triggers.
 
 ---
 
@@ -158,7 +156,7 @@ Its **Run order** section gives the four steps: trials (default 3 per arm; a can
 
 - **NEVER spawn a trial's arms sequentially**
   **Instead:** All arms of each trial in the same message. In benchmark mode, all N trials for one eval go in one message; different evals may batch sequentially.
-  **Why:** Arms run apart see different load; every eval at once floods notifications and makes `<usage>` capture unreliable.
+  **Why:** Arms run apart see different load, and the delta then measures the load.
 
 - **NEVER report a single trial as a benchmark**
   **Instead:** In benchmark mode run at least N=3 trials so mean and std-dev are meaningful.
