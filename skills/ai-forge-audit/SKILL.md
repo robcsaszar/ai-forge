@@ -1,6 +1,6 @@
 ---
 name: ai-forge-audit
-description: "Checks every skill and agent in a repo as one roster — same-job conflicts, stale repo references, undeclared capabilities, standing token tax — and grades each one. Use when reviewing overall skill/agent quality, onboarding a repo that already has skills, finding where to invest improvement effort, or after bulk changes. Triggers are audit all skills, grade report, skill health check, where to focus, audit agents, stale skills, skill token budget, skill conflicts, skill security scan. Don't use for a single artifact — that's ai-forge-judge."
+description: "Checks every skill in a repo as one roster — same-job conflicts, stale repo references, undeclared capabilities, standing token tax — and grades each skill and agent. Use when reviewing overall skill/agent quality, onboarding a repo that already has skills, finding where to invest improvement effort, or after bulk changes. Triggers are audit all skills, grade report, skill health check, where to focus, audit agents, stale skills, skill token budget, skill conflicts, skill security scan. Don't use for a single artifact — grading it is ai-forge-judge, checking its description is ai-forge-recap."
 compatibility: "Needs node. Staleness checks run read-only git commands. Writes only under .ai-forge/ (baseline, provenance, retired list, run traces); the optional usage-log hook appends there too. No network access."
 ---
 
@@ -16,7 +16,7 @@ Requires the `ai-forge-judge` skill. If it is not available in this environment 
 
 ### Phase 0 — Deterministic checks
 
-Run both from the repo root before grading anything — they cost no model call. `<skill-dir>` is this skill's directory (`.claude/skills/ai-forge-audit` in a Claude install). Omit `--roots` to scan every `.<vendor>/skills` directory in the repo; add `--include-user` when a user-level install may shadow a project skill.
+Run both from the repo root before grading anything — they cost no model call. They cover skills only; agents get grades in Phase 2 and no roster checks — say so in the report when agents exist. `<skill-dir>` is this skill's directory (`.claude/skills/ai-forge-audit` in a Claude install). Omit `--roots` to scan every `.<vendor>/skills` directory in the repo; add `--include-user` when a user-level install may shadow a project skill.
 
 ```sh
 node <skill-dir>/scripts/check-ecosystem.cjs
@@ -49,8 +49,8 @@ Discovery is **platform-agnostic** — scan every platform's roots, not just Cla
 
 For each root below, Glob with the listed `path` + `pattern`. A root that doesn't exist raises a `Directory does not exist` error — treat that as "no artifacts under this root" and continue to the next; it is not a failure. Conventions mirror the Platform Detection table in [`ai-forge-create/references/agents-taxonomy.md`](../ai-forge-create/references/agents-taxonomy.md).
 
-**Skills** — `pattern: */SKILL.md` for each `path`:
-`.claude/skills` · `.github/skills` · `.codex/skills` · `.gemini/skills` · `.agents/skills` · `skills` — the roots the Phase 0 scripts scan. A skill the scripts reported and no Glob found → grade it from the path in the script output.
+**Skills** — when `scan-repo.cjs` ran, its `triage` list is the skill list: one entry per skill with its `path`; apply the `.agents`/`.gemini` rule below to it. Findings and grades then cover the same skills. Only when the script did not run, Glob `pattern: */SKILL.md` for each `path`:
+`.claude/skills` · `.github/skills` · `.codex/skills` · `.gemini/skills` · `.agents/skills` · `skills`
 
 **Agents** — `path` and `pattern` per platform:
 
@@ -69,7 +69,7 @@ If zero artifacts found across all roots: output "No skills or agents found." an
 
 If N > 10: output "About to run N evaluations — this may take several minutes. Proceed? (y/n)" and stop if denied. With no user present, proceed and say so in the report.
 
-For each discovered artifact, sequentially (do not parallelize — parallel evaluation risks context overflow and makes progress unreadable):
+For each discovered artifact: one at a time when N ≤ 10 or there is no subagent tool; otherwise one subagent per artifact in grade-only mode, at most five at once, with a status line as each returns: the judge's references then load outside this context, which holds only grade lines.
 
 1. Invoke `ai-forge-judge` on it in its grade-only mode: the grade line and the numbered improvements, no full report.
 2. From the judge output, extract and record:
@@ -91,7 +91,7 @@ If an artifact's judge run errors: record `ERR` and the error message; continue 
 
 ### Phase 3 — Render Report
 
-Sort results by grade ascending: F → D → C → B → A, by percentage within a grade, never by name. Show each score with its own denominator (a rubric group that applies to one artifact changes it) — the report's job is to surface where effort is needed most.
+Sort results by grade ascending: F → D → C → B → A, by percentage ascending within a grade, never by name. Show each score with its own denominator (a rubric group that applies to one artifact changes it) — the report's job is to surface where effort is needed most.
 
 Split artifacts into two groups:
 
@@ -117,7 +117,7 @@ If no judge run errored: omit the "Not graded" section. A Phase 0 error on a pas
   **Why:** Mixing diagnosis with treatment makes it impossible to know what the baseline was.
 
 - **NEVER report per-artifact grades without the deterministic pass**
-  **Instead:** Run Phase 0 first and render its findings above the grade summary.
+  **Instead:** Run Phase 0 first and render its findings above the grade summary; when a script cannot run, its section carries the `⚠ checks skipped` header instead.
   **Why:** Grades are per-artifact by construction. A roster where every skill scores A can still be unroutable because two descriptions compete, and no grade will ever show it.
 
 - **NEVER recommend deleting a `never_opened` skill, or text no run has read**

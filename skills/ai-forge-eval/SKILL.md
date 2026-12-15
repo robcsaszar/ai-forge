@@ -1,13 +1,20 @@
 ---
 name: ai-forge-eval
-description: "Behavioral eval for skills and agents — whether the artifact actually changes model behavior, not just whether it scores well on a rubric. Use when verifying a skill or agent works in practice, or when tracking its performance across repeated runs to catch regressions. Triggers are test this skill, test this agent, does this skill work, behavioral eval, run eval, benchmark, track regression, verify outputs. Don't use for rubric-only scoring — that's ai-forge-judge."
+description: "Behavioral eval for skills and agents — whether the artifact actually changes model behavior, and whether its description triggers. Use when verifying a skill or agent works in practice, or when tracking its performance across repeated runs to catch regressions. Triggers are test this skill, test this agent, does this skill work, behavioral eval, run eval, benchmark, track regression, verify outputs, does the skill trigger, trigger eval. Don't use for rubric-only scoring — that's ai-forge-judge."
 ---
 
 # AI Forge Eval
 
 Rubric scoring (ai-forge-judge) tells you if an artifact is well-written. Eval tells you if it works.
 
-Works for SKILL.md (skills) and .agent.md (agents). Same phases; Phase 2 setup differs by artifact type. A full run costs two subagents per eval per trial; for one quick check, run one eval, one trial per arm, and report it as a single run.
+Works for SKILL.md (skills) and .agent.md (agents). Same phases; Phase 2 setup differs by artifact type. Per eval per trial: one run and one grader subagent per arm (two arms; three with a natural arm).
+
+| Route | Runs |
+|---|---|
+| Quick check | Phases 0–3 and 5 on one eval, one trial per arm; report it as a single run |
+| Edit check | Phases 0–5, baseline = snapshot |
+| Benchmark | Phases 0–5 with trials, then Benchmark mode |
+| Trigger check | Phase 6 only |
 
 ---
 
@@ -36,7 +43,7 @@ Prefer prompts drawn from a baseline probe (`ai-forge-create` Phase 1b) over the
 
 **Assertion rules**:
 
-- Checkable: the assayer can verify from the output alone
+- Checkable: the assayer can verify from the output alone — "output is clear" or "thorough" gives it no ground truth
 - Specific: "output includes 'Phase 1' header" beats "output is well-structured"
 - Falsifiable: must be possible to fail
 
@@ -44,20 +51,20 @@ Prefer prompts drawn from a baseline probe (`ai-forge-create` Phase 1b) over the
 
 ## Phase 2 — Spawn Parallel
 
-For each eval, spawn the **with-artifact and baseline runs in the same message** (never sequentially). In benchmark mode this becomes N trial-pairs per eval — see Benchmark mode below.
+For each eval, spawn the **with-artifact and baseline runs in the same message** (never sequentially).
 
 **With-artifact run**: give it the eval prompt. For skills: add "Use the `<skill-name>` skill for this task." For agents: paste the agent's full instructions as the system context.
 
 **Baseline run**: depends on what is being measured.
 
 - **New artifact** — identical eval prompt (a changed prompt confounds the delta), no skill instruction, no agent context. Plain assistant response.
-- **Improving an existing artifact** — snapshot the current version first (`cp -r <path> <scratch>/snapshot/`, `<scratch>` being a temp directory outside the repo), then point the baseline at the snapshot. "No artifact" is the wrong control when the question is whether the change helped; it measures the artifact's existence, not the edit.
+- **Improving an existing artifact** — snapshot the current version first (`cp -r <path> <scratch>/snapshot/`, `<scratch>` being a temp directory outside the repo), then point the baseline at the snapshot: its brief names the scratch path, and it must not load the installed skill of that name, or the delta reads zero. "No artifact" is the wrong control when the question is whether the change helped; it measures the artifact's existence, not the edit.
 
-**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm: same prompt, no instruction to use it.
+**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it.
 
-**Capture immediately on completion**: when each task notification arrives, record which run it was (plus trial index in benchmark mode) and read `duration_ms` and `subagent_tokens` from its `<usage>` block — exact, not estimated. An agent's result and its `<usage>` block can arrive in two separate messages, so a hand-back without usage is not yet a missing measurement — record `null`, and overwrite it if a later notification for that same task id carries the block. Never substitute a wall-clock guess. This data exists only at notification time and cannot be reconstructed afterward.
+**Capture immediately on completion**: when each task notification arrives, record which run it was (plus trial index in benchmark mode) and read `duration_ms` and `subagent_tokens` from its `<usage>` block. An agent's result and its `<usage>` block can arrive in two separate messages, so a hand-back without usage is not yet a missing measurement — record `null`, and overwrite it if a later notification for that same task id carries the block. Never substitute a wall-clock guess. This data exists only at notification time and cannot be reconstructed afterward.
 
-Store per eval: `with_artifact` and `baseline` output text, plus `duration_ms`, `tokens`, and `skill_read` for each arm.
+Store per eval: `with_artifact` and `baseline` output text, plus `duration_ms`, `tokens`, and `skill_read` for each arm. A single run is reported, not saved; only benchmark mode persists.
 
 ---
 
@@ -83,7 +90,7 @@ Assayer returns per expectation:
 Compute `pass_rate = passed / total` per run.
 Compute `delta = with_artifact.pass_rate - baseline.pass_rate`.
 
-Then **classify each assertion** by how it behaves across both arms — passes in both (measures the model, not the artifact), fails in both (broken or out of reach), passes with and fails without (real signal), fails with and passes without (the artifact is hurting), or high variance (flaky). See the table in [`references/eval-suite.md`](references/eval-suite.md). A suite whose assertions all pass in both arms reports a healthy pass rate and tells you nothing.
+Then **classify each assertion** by how it behaves across both arms, per the table in [`references/eval-suite.md`](references/eval-suite.md). A suite whose assertions all pass in both arms reports a healthy pass rate and tells you nothing.
 
 A with-artifact run that never read the artifact is a **skill bypass** — `mechanism: none`, unmeasured, evidence of nothing. For runs that did read it: did the run follow the artifact, or reach the right answer despite it? Work the artifact caused that produced nothing is a cut candidate.
 
@@ -123,7 +130,7 @@ If Phase 4 was skipped: go directly to benchmark table.
 
 Refiner input: arbiter output + label mapping `{ "A": "with_artifact", "B": "baseline" }` (or reversed). Refiner explains why winner beat loser and surfaces 1–3 prioritized improvements.
 
-**Render benchmark table** — one row per eval plus an `Avg` row, columns `Eval | with_artifact | baseline | delta | duration_ms (with / base)`, pass counts and percentages per arm. Append any non-discriminating or hurting assertions flagged in Phase 3, then the refiner's improvement suggestions if it ran.
+**Render benchmark table** — one row per eval plus an `Avg` row, columns `Eval | with_artifact | baseline | natural (when run) | delta | duration_ms (with / base)`, pass counts and percentages per arm. Append any non-discriminating or hurting assertions flagged in Phase 3, then the refiner's improvement suggestions if it ran.
 
 If delta is negative on any eval, flag: "Artifact may be hurting performance — review trigger phrasing or scope constraints."
 
@@ -171,10 +178,6 @@ MANDATORY READ: [`references/benchmarking.md`](references/benchmarking.md) befor
 - **NEVER tune a description against the held-out trigger queries**
   **Instead:** Iterate on the train split; look at held-out only to select the final version.
   **Why:** A description tuned against its own test set scores well and generalizes worse — you lose the only unbiased estimate you had.
-
-- **NEVER write subjective assertions** ("output is clear", "well-formatted", "thorough")
-  **Instead:** Verifiable from the text: "output includes 'Phase 1' heading", "no NEVER rule missing a WHY clause"
-  **Why:** Subjective assertions give the assayer no ground truth.
 
 - **NEVER accept assayer output with non-standard field names**
   **Instead:** Require `text`, `passed`, `evidence` exactly — reject `name`, `met`, `details`, or others.

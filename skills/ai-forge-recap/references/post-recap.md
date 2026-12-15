@@ -1,15 +1,13 @@
 # Post-recap actions
 
-What to offer after a recap that found something. Loaded only when the recap has findings and a user is present.
+What to offer after a recap that found something. Loaded only when the verdict is not Aligned and a user can answer.
 
 After writing the recap block, classify the findings into two buckets:
 
 - **Frontmatter drift**: discrepancies in the `name` or `description` fields
 - **Body drift**: behavioral discrepancies, undeclared behaviors or capabilities, Ungoverned actions, and notes such as Orphan References
 
-If neither bucket has findings, output "No drift found." and stop — do not show the action menu. With no user present, print the recap and stop.
-
-Otherwise, show only the options relevant to what was found:
+Show only the options relevant to what was found:
 
 ```text
 (f)ix frontmatter — apply corrected name/description fields via ai-forge-apply  [only if frontmatter drift]
