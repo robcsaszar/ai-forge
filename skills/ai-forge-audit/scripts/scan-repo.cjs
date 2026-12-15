@@ -714,6 +714,7 @@ const triage = skills.map((skill) => {
   const row = {
     skill: skill.name,
     root: skill.root,
+    path: `${skill.dir}/SKILL.md`,
     errors: count(errors),
     warnings: count(warnings),
     unresolved_paths: indexBySkill.get(skill).unresolved.length,

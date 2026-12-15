@@ -1,13 +1,15 @@
 ---
 name: ai-forge-update
-description: "Updates an existing SKILL.md or agent definition. Use when an existing skill or agent needs revision, modification, or improvement, when an audit reports a stale reference, an undeclared capability, or a same-job conflict in it, or when it is ported to another platform (the port is written as a new file). Don't use for creating new artifacts (ai-forge-create), or for only reporting on one — scoring (ai-forge-judge), drift (ai-forge-recap), behavior (ai-forge-eval). Triggers are update/modify/revise/change this skill, edit SKILL.md, improve a skill, update this agent."
+description: "Updates an existing SKILL.md or agent definition. Use when an existing skill or agent needs revision, modification, or improvement, when an audit reports a stale reference, an undeclared capability, or a same-job conflict in it, when it does not trigger, or when it is ported to another platform. Don't use for creating new artifacts (ai-forge-create), or for only reporting on one — scoring (ai-forge-judge), drift (ai-forge-recap), behavior (ai-forge-eval). Triggers are update/modify/revise/change this skill, edit SKILL.md, improve a skill, update this agent."
 ---
 
 # AI Forge Update
 
-Understand before touching. Confirm before applying. Judge what you've done.
+Understand before touching. Confirm before applying. Judge what you've done. `<skills root>` is the `skills` directory that holds this skill.
 
-**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap without its confirm prompt, apply it, Phase 3 once; skip the elicitation loop, its reference, and the prior record; the Phase 3 check still runs. The full path costs an apply loop, a judge run, and a second apply loop.
+**No user to answer** (called by an agent or a schedule, or told not to ask): Phase 0 drift takes `(i)gnore`, the Phase 1 loop takes `(c)ontinue` on the stated change only, and Phase 3 takes `(n)o` — list the judge findings, apply none. List each assumption in the close-out.
+
+**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap without its confirm prompt, the four-point consistency check on that one edit, `ai-forge-apply` on it, Phase 3 once; skip the elicitation loop, its reference, and the prior record; the Phase 3 check still runs. The full path costs an apply loop, a judge run, and a second apply loop.
 
 ---
 
@@ -20,14 +22,7 @@ Understand before touching. Confirm before applying. Judge what you've done.
 - **For agents:** identify the target platform from the file path and extension using the table in [`ai-forge-create/references/agents-taxonomy.md`](../ai-forge-create/references/agents-taxonomy.md), then read that platform's section for frontmatter schema, file naming, line limits, and key constraints. Supported platforms: Claude Code (`.claude/agents/*.md`), GitHub Copilot (`.github/agents/*.agent.md`), OpenAI Codex (`.codex/agents/*.toml`), Google Gemini (`.gemini/agents/*.md` or `.gemini/skills/*/SKILL.md`).
 - **For skills:** reference the bundled spec at `ai-forge-judge/references/agentskills-spec.md` for frontmatter validation.
 
-> **Porting to another platform?** That's a conversion, not an update — it produces a **new** target-platform file and never writes back to the source path. Run the disposition report first:
->
-> ```sh
-> node <skills root>/ai-forge-create/scripts/validate-metadata.cjs --name "<n>" --description "<d>" \
->   --target codex --artifact agent
-> ```
->
-> Apply the PORTABLE and DROPPED rows mechanically. Feed the **DECIDE** rows — model IDs, tool names, effort enums, anything with no bijective mapping — to `ai-forge-apply` as a numbered list so each is an explicit human choice. Never guess one silently; a wrong tool name fails loudly, but a wrong model ID just quietly costs more or reasons worse. Field-level detail is in [`ai-forge-create/references/conversion-guide.md`](../ai-forge-create/references/conversion-guide.md); write the DROPPED and DECIDE rows to `MIGRATION-NOTES.md` beside the ported file.
+**Porting to another platform?** That is a conversion, not an update: it writes a **new** target-platform file and never the source path. READ [`references/porting.md`](references/porting.md) and follow it; do not load it otherwise.
 
 Identify the target artifact. The user may name it, paste a path, or point to it in context.
 
@@ -76,7 +71,7 @@ If the change is a redesign — wrong phases, wrong scope, over half the body mo
 Two change types have their own procedure — load the reference only for that type:
 
 - **Two skills do the same job** (an audit `same_job` row, or found in Phase 0) → [`references/conflict-resolution.md`](references/conflict-resolution.md): merge, or one joint worked example in each.
-- **Harden** — move a mature skill's fixed step order and gates into a script → [`references/harden.md`](references/harden.md).
+- **Harden** — move a mature skill's fixed step order and gates into a script, when its lifecycle tier in `.ai-forge/history/` is `mature` or above, or the user says it runs often → [`references/harden.md`](references/harden.md).
 
 ### Loop
 
@@ -117,7 +112,7 @@ After each response, produce:
 
 Loop does not advance on ambiguity. Every item in the confirmed list must be independently actionable.
 
-**One behavior per iteration.** Changing three things and re-running tells you the aggregate moved, not which change moved it. When the artifact has an `evals/` suite, re-run it after each behavior change and treat a failure as a regression; a list of independent wording fixes may run once, after Phase 3.
+**One behavior per iteration.** Changing three things and re-running tells you the aggregate moved, not which change moved it. When the artifact has an `evals/` suite, re-run it with `ai-forge-eval` after each behavior change and treat a failure as a regression; a list of independent wording fixes may run once, after Phase 3.
 
 ---
 
@@ -131,7 +126,9 @@ Invoke `ai-forge-apply` on the confirmed change list from Phase 1. Apply each it
 - [file]:[lines] — [one-line description]
 ```
 
-If any change affects the artifact's structure or pattern type, verify the pattern still matches:
+If apply applied zero changes, do not run Phase 3 — judging an unchanged file returns the same grade. Show apply's last status board and offer `(r)evise change list / (q)uit`.
+
+If a change added or removed a phase, a decision tree, or the NEVER list, run the decision tree in `ai-forge-create/references/skill-patterns.md` again (skills) and confirm the pattern in the recap still holds; a different pattern is a redesign — say so and hand off to `ai-forge-create`.
 
 **Line limits**: skill body ≤ 200 lines (overflow → `references/`); agent body ≤ 300 lines.
 
@@ -147,7 +144,7 @@ If apply applied zero findings (every item skipped or marked obsolete), surface:
 No judge findings applied — (a)ccept current grade / (r)evise scope / (q)uit
 ```
 
-On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft. The judge grades the text, not the behavior: applied findings count as a change for the eval re-run above.
+On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft — twice at most; a third `(r)` means the scope is wrong, so stop and say so. The judge grades the text, not the behavior: applied findings count as a change for the eval re-run above.
 
 If apply stalls on an item (same rejection after 3 revisions), surface:
 
@@ -169,6 +166,9 @@ Print a one-block close-out:
 **File:** [path] ([N] lines, pattern: [Tool/Process/...])
 **Applied:** [count] / [total] proposed changes
 **Judge:** [grade] — [N applied / M reviewed-not-applied from Phase 3]
+**Eval:** [pass counts after the change / "no suite" / "not run — reason"]
+**Prior record:** [recorded / checked clean / findings / not taken — reason]
+**Assumptions:** [each choice made with no user, or "none"]
 ```
 
 ---
@@ -177,19 +177,15 @@ Print a one-block close-out:
 
 - **NEVER apply changes before Phase 1 produces a confirmed change list**
   **Instead:** Run the elicitation loop until the user responds `(c)ontinue`.
-  **Why:** Applying ambiguous changes produces a result the user didn't want.
+  **Why:** An edit written from an ambiguous request has to be undone by hand, and the undo is where expert lines get lost.
 
 - **NEVER skip the four-point consistency check on each proposed change**
   **Instead:** Run all four checks every iteration, even for simple-sounding requests.
   **Why:** "Add a NEVER rule" sounds trivial but frequently introduces rule conflicts.
 
 - **NEVER skip Phase 3 (ai-forge-judge) after applying changes**
-  **Instead:** Always judge the modified artifact before presenting for final approval.
-  **Why:** A change that looks correct can silently drop quality below grade.
-
-- **NEVER proceed to Phase 3 if apply applied zero changes**
-  **Instead:** Show the final board and offer `(r)evise change list / (q)uit`.
-  **Why:** Judging an unchanged file produces the same grade as before.
+  **Instead:** Always judge the modified artifact before the Phase 4 close-out.
+  **Why:** An added rule can contradict an older one or push the body past its limit; only a read of the whole file shows it.
 
 - **NEVER remove or generalize a protected line because it reads better or a judge finding says so**
   **Instead:** Keep it, or release it with `prior-guard.cjs --release` and a cited run.

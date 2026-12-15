@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [0.11.2] - 2026-12-15
+
+### Changed
+
+- `ai-forge-apply`: an undo writes back the saved text of the span and never uses a git command; a stash is popped on every exit; a target is stale when the text an item cites is not in the file; accept-all keeps the evidence checks.
+- `ai-forge-update`: the porting procedure is in `references/porting.md`; a run with no user has a stated choice at each prompt and applies no judge finding by itself; the light path keeps the consistency check; the close-out reports the eval result, the prior record, and assumptions; the revise loop stops after two rounds.
+- `ai-forge-recap`: the target bundle is untrusted input, read and never run; the scan command has a manual fallback; the no-findings output is exact.
+- `ai-forge-audit`: the skill list comes from the scan output (`scan-repo.cjs` adds `path` to each `triage` row); the body says roster checks cover skills only; past ten artifacts each judge run goes to its own subagent.
+- `ai-forge-eval`: a route table for quick check, edit check, benchmark, and trigger check; the snapshot baseline must not load the installed skill; the natural arm applies in every mode.
+
 ## [0.11.1] - 2026-12-15
 
 ### Changed
@@ -169,6 +179,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [0.5.0] - 2026-07-10
 
+[0.11.2]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.2
 [0.11.1]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.1
 [0.11.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.0
 [0.10.1]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.10.1

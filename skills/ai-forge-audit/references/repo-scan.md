@@ -79,9 +79,9 @@ Default roots are every `.<vendor>/skills` directory in the repo plus `skills/`.
 | `unreachable_component` | error | A component names an entry whose body never mentions it | Add the route, or drop `component-of` |
 | `resident_component` | warning | A component lacks `disable-model-invocation: true`, so the router can pick it past its entry and it costs resident tokens | Set the flag |
 
-**Split offer.** On `word_budget` for a skill whose body holds several jobs that never run in the same session, offer a split into an entry skill and component skills — `ai-forge-create`'s `references/skill-patterns.md` has the layout. One job with long detail → move detail to `references/`; a graph adds a routing hop and is the wrong fix.
+**Split offer.** On `word_budget` for a skill whose body holds several jobs that never run in the same session, offer a split into an entry skill and component skills, built with `ai-forge-create` (it holds the layout). One job with long detail → move detail to `references/`; a graph adds a routing hop and is the wrong fix.
 
-**Runtime trace.** `--trace` reads what trials recorded under `observed` (see `ai-forge-eval`'s `references/measurement.md`). The trace is what the run reported or a hook logged. It shows actions that occurred in those runs; it does not show that no other action can occur. Report it as "observed", never as "safe". Tool names are checked; tool parameter names are not.
+**Runtime trace.** `--trace` reads what trials recorded under `observed` (`ai-forge-eval` defines the field and records it). The trace is what the run reported or a hook logged. It shows actions that occurred in those runs; it does not show that no other action can occur. Report it as "observed", never as "safe". Tool names are checked; tool parameter names are not.
 
 `unresolved_paths` in the report lists cited paths that match nothing in the repo. Most are files the skill creates at run time, which is why they are listed and not raised. Read them once at onboarding.
 
@@ -91,7 +91,7 @@ A static capability profile says what a bundle *can* do. It cannot say whether t
 
 `--init` is the first run in a repo that already has skills. It changes no skill.
 
-1. `node scripts/scan-repo.cjs --init`, then commit `.ai-forge/baseline.json`.
+1. `node <skill-dir>/scripts/scan-repo.cjs --init`, then commit `.ai-forge/baseline.json`.
 2. Read `triage` in the report: skills sorted by errors, then warnings, unresolved paths, and resident tokens.
 3. Fix from the top. Legacy skills that rank low can wait — incremental adoption is the point.
 4. Stamp copied skills with `--stamp` when their origin is known.
