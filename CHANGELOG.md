@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - `ai-forge-judge`: each improvement is labelled `[defect]` or `[suggestion]` by stated rules; there is no item quota, and zero items is a valid list; a Status line says `done` when the grade is B or above with no defects; the closing question appears only when there is a defect. The eval suite has a case for the labels.
 - `ai-forge-update`, `ai-forge-apply`, `ai-forge-audit`: they act on a judge's defects; suggestions are listed and applied only on request. The audit report has a Defects column for passing artifacts.
+- `ai-forge-update`: a defect fix is confirmed by a targeted check of that defect, not by a fresh judge run.
 - `ai-forge-update`: a run with no user lists scan findings under Assumptions and applies none; the eval re-run is in the branch where judge findings are applied; the light path names its two checks; the description adds the harden and merge triggers.
 - `ai-forge-apply`: the turns before the board have one stated order; an "unused" deletion is obsolete only when no cited run read the artifact; the fallback commit message format is stated; a failed commit hook is reported and never bypassed.
 - `ai-forge-recap`: output forms for a target that is not found and for a file with no claim; the rule-to-action table says where its rows came from; frontmatter has a `compatibility` field.

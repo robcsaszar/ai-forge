@@ -98,7 +98,7 @@ After each response, produce:
 
 ### What triggers each consistency flag
 
-**Rule conflict**: a new NEVER contradicts an existing one, or a new step breaks the flow order. **Duplicate guidance**: ask "merge or replace?". **Principles violation**: a NEVER with no WHY or INSTEAD, or a rule that restates default behavior. **Scope unclear**: "make it shorter", "improve it" — resolve to named sections or criteria before the item joins the list.
+**Rule conflict**: a new NEVER contradicts an existing one, or a new step breaks the flow order. **Duplicate guidance**: ask "merge or replace?". **Principles violation**: a NEVER with no WHY or INSTEAD. **Scope unclear**: "make it shorter" — resolve to named sections before the item joins the list.
 
 Loop does not advance on ambiguity, and all four checks run every iteration — "add a NEVER rule" sounds trivial and frequently introduces a rule conflict. Every item in the confirmed list must be independently actionable.
 
@@ -116,7 +116,7 @@ Invoke `ai-forge-apply` on the confirmed change list from Phase 1. Apply each it
 - [file]:[lines] — [one-line description]
 ```
 
-If apply applied zero changes, do not run Phase 3 — judging an unchanged file returns the same grade. Show apply's last status board and offer `(r)evise change list / (q)uit`.
+If apply applied zero changes, do not run Phase 3. Show apply's last status board and offer `(r)evise change list / (q)uit`.
 
 If a change added or removed a phase, a decision tree, or the NEVER list, run the decision tree in `ai-forge-create/references/skill-patterns.md` again (skills) and confirm the pattern in the recap still holds; a different pattern is a redesign — say so and hand off to `ai-forge-create`.
 
@@ -126,7 +126,7 @@ If a change added or removed a phase, a decision tree, or the NEVER list, run th
 
 ## Phase 3 — Judge & Apply
 
-For a skill, first run `node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir> --strict` from the repo root; on exit 10, READ [`references/prior-protection.md`](references/prior-protection.md) and restore the line or release it with run evidence before judging. Invoke `ai-forge-judge` on the modified artifact — never skip it: an added rule can contradict an older one or push the body past its limit, and only a read of the whole file shows it. Its items are labelled `[defect]` or `[suggestion]`. No defects → the report has no question: go to Phase 4 and list the suggestions in the close-out, applied only when the user asks. With defects it ends with one question — `Step through the defects with ai-forge-apply? (y)es / (n)o` — and that is the only prompt on that turn; do not ask it again. On `(y)`: invoke `ai-forge-apply` on the defects; applied findings are a behavior change (the judge grades the text, not the behavior), so re-run the `evals/` suite and report it in the close-out's **Eval** field; then proceed to Phase 4. On `(n)`: treat it as zero findings applied and use the prompt below.
+For a skill, first run `node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir> --strict` from the repo root; on exit 10, READ [`references/prior-protection.md`](references/prior-protection.md) and restore the line or release it with run evidence before judging. Invoke `ai-forge-judge` on the modified artifact — never skip it: an added rule can contradict an older one or push the body past its limit, and only a read of the whole file shows it. Its items are labelled `[defect]` or `[suggestion]`. No defects → the report has no question: go to Phase 4 and list the suggestions in the close-out, applied only when the user asks. With defects it ends with one question — `Step through the defects with ai-forge-apply? (y)es / (n)o` — and that is the only prompt on that turn; do not ask it again. On `(y)`: invoke `ai-forge-apply` on the defects; applied findings are a behavior change (the judge grades the text, not the behavior), so re-run the `evals/` suite and report it in **Eval**. Confirm each fix by a targeted check of that defect, not a fresh judge run, which finds new items every time; then Phase 4. On `(n)`: treat it as zero findings applied and use the prompt below.
 
 If apply applied zero findings (every item skipped or marked obsolete), surface:
 
