@@ -7,13 +7,13 @@ description: "Updates an existing SKILL.md or agent definition. Use when an exis
 
 Understand before touching. Confirm before applying. Judge what you've done.
 
-**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap without its confirm prompt, apply it, Phase 3 once; skip the elicitation loop and its reference. The full path costs an apply loop, a judge run, and a second apply loop.
+**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap without its confirm prompt, apply it, Phase 3 once; skip the elicitation loop, its reference, and the prior record; the Phase 3 check still runs. The full path costs an apply loop, a judge run, and a second apply loop.
 
 ---
 
 ## Phase 0 — Load & Recap
 
-**Skip condition**: If an `ai-forge-recap` result for the same artifact is already in the conversation context, verify the name matches, skip Phase 0 entirely, and proceed to Phase 1 using that recap.
+**Skip condition**: If an `ai-forge-recap` result for the same artifact is already in the conversation context, verify the name matches, skip the recap below, and proceed to Phase 1 using that recap; the platform-constraint load still applies, and no prior record can be taken — say so in the close-out.
 
 **MANDATORY — Before reading the artifact, load platform constraints:**
 
@@ -23,7 +23,7 @@ Understand before touching. Confirm before applying. Judge what you've done.
 > **Porting to another platform?** That's a conversion, not an update — it produces a **new** target-platform file and never writes back to the source path. Run the disposition report first:
 >
 > ```sh
-> node ../ai-forge-create/scripts/validate-metadata.cjs --name "<n>" --description "<d>" \
+> node <skills root>/ai-forge-create/scripts/validate-metadata.cjs --name "<n>" --description "<d>" \
 >   --target codex --artifact agent
 > ```
 >
@@ -35,7 +35,7 @@ If no artifact is identified, ask once: "Which skill or agent do you want to upd
 
 If the named file does not exist, stop: "Can't find [name] — check the path and re-invoke."
 
-Read the artifact completely. Produce a structured recap:
+**Skill with no `.ai-forge/protected/<name>.json`?** Before reading the body, read [`references/prior-protection.md`](references/prior-protection.md) and record the lines the model would not write unaided — after you read the body, the sample is a paraphrase. Then read the artifact completely. Produce a structured recap:
 
 ```text
 ## [Name] — Recap
@@ -67,7 +67,7 @@ On `(n)`: ask what's incorrect, revise the recap, and re-confirm before proceedi
 
 **Goal**: A numbered change list that is specific, unambiguous, and consistent with the existing artifact. Do not touch the file until the list is confirmed.
 
-**Read the evidence first.** If `evals/` results, `.ai-forge/benchmarks/` or `.ai-forge/history/` entries, or run transcripts exist for this artifact, read them before asking what to change. When `ai-forge-audit` is installed and the repo has `.ai-forge/baseline.json`, run `node <skills root>/ai-forge-audit/scripts/scan-repo.cjs` from the repo root (it reads that baseline) and load every finding that names this artifact as a draft change — a stale path or an undeclared capability is a change the user should not have to remember. Observed friction beats recalled friction — what a user remembers going wrong and what actually went wrong routinely differ, and only one of them is in the transcript.
+**Read the evidence first.** If `evals/` results, `.ai-forge/benchmarks/` or `.ai-forge/history/` entries, or run transcripts exist for this artifact, read them before asking what to change. When `ai-forge-audit` is installed and the repo has `.ai-forge/baseline.json`, run `node <skills root>/ai-forge-audit/scripts/scan-repo.cjs` from the repo root (it reads that baseline) and load every finding that names this artifact as a draft change — a stale path or an undeclared capability is a change the user should not have to remember. Observed friction beats recalled friction — what a user remembers going wrong and what actually went wrong routinely differ, and only one of them is in the transcript. When `.ai-forge/candidates/<name>/` holds candidate runs, read them too: a rejected candidate's `fixed` assertions are repairs worth re-proposing without its `broken` ones, and the benchmark's `priority_order` names the eval to fix first.
 
 **MANDATORY — READ [`references/iteration-guide.md`](references/iteration-guide.md)** before eliciting: how to size the change (iterate vs redesign), and how to translate a reported symptom into an actual edit.
 
@@ -133,14 +133,13 @@ Invoke `ai-forge-apply` on the confirmed change list from Phase 1. Apply each it
 
 If any change affects the artifact's structure or pattern type, verify the pattern still matches:
 
-**Skill line limits**: Body ≤ 200 lines (overflow → `references/`).
-**Agent line limits**: Body ≤ 300 lines.
+**Line limits**: skill body ≤ 200 lines (overflow → `references/`); agent body ≤ 300 lines.
 
 ---
 
 ## Phase 3 — Judge & Apply
 
-Invoke `ai-forge-judge` on the modified artifact. Its report ends with one question — `Step through these with ai-forge-apply? (y)es / (n)o` — and that is the only prompt on that turn; do not ask it again. On `(y)`: invoke `ai-forge-apply` on the findings, then proceed to Phase 4. On `(n)`: treat it as zero findings applied and use the prompt below.
+For a skill, first run `node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir> --strict` from the repo root; on a finding, restore the line or release it with run evidence per `references/prior-protection.md` before judging. Invoke `ai-forge-judge` on the modified artifact. Its report ends with one question — `Step through these with ai-forge-apply? (y)es / (n)o` — and that is the only prompt on that turn; do not ask it again. On `(y)`: invoke `ai-forge-apply` on the findings, then proceed to Phase 4. On `(n)`: treat it as zero findings applied and use the prompt below.
 
 If apply applied zero findings (every item skipped or marked obsolete), surface:
 
@@ -191,6 +190,10 @@ Print a one-block close-out:
 - **NEVER proceed to Phase 3 if apply applied zero changes**
   **Instead:** Show the final board and offer `(r)evise change list / (q)uit`.
   **Why:** Judging an unchanged file produces the same grade as before.
+
+- **NEVER remove or generalize a protected line because it reads better or a judge finding says so**
+  **Instead:** Keep it, or release it with `prior-guard.cjs --release` and a cited run.
+  **Why:** The lines furthest from the model's default are the expert content; a rewrite with no run behind it deletes them and the grade goes up.
 
 - **NEVER apply Phase 2 changes outside ai-forge-apply**
   **Instead:** Always hand the confirmed change list to `ai-forge-apply`.

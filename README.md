@@ -56,11 +56,11 @@ cp -r skills/ai-forge-judge /path/to/project/.claude/skills/
 
 ## Safety
 
-`ai-forge-create`, `ai-forge-audit`, and `ai-forge-eval` ship small helper scripts. Read [SAFETY.md](SAFETY.md) for what each does.
+`ai-forge-create`, `ai-forge-audit`, `ai-forge-eval`, and `ai-forge-update` ship small helper scripts. Read [SAFETY.md](SAFETY.md) for what each does.
 
 ## State
 
-The skills never store state inside a skill. Baselines, benchmarks, run history, provenance, the retired list, and the optional usage log live in a `.ai-forge/` directory at the repo root. To adopt the pack in a repo that already has skills, run `node skills/ai-forge-audit/scripts/scan-repo.cjs --init`: it reads the skills, writes a baseline, and prints where to start. Exclude `.ai-forge/` from code formatters, and git-ignore `.ai-forge/usage/`.
+The skills never store state inside a skill. Baselines, benchmarks, run history, candidate runs, protected-line records, run traces, provenance, the retired list, and the optional usage log live in a `.ai-forge/` directory at the repo root. To adopt the pack in a repo that already has skills, run `node skills/ai-forge-audit/scripts/scan-repo.cjs --init`: it reads the skills, writes a baseline, and prints where to start. Exclude `.ai-forge/` from code formatters, and git-ignore `.ai-forge/usage/`.
 
 ## License
 

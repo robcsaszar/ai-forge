@@ -53,6 +53,8 @@ If the item is a security or capability finding (an unsafe span, an undeclared n
 
 If the item deletes or rewrites text on the grounds that it is unused, check the evidence it cites: a run that never read the artifact says nothing about that text. Mark the item `[○]` with "unmeasured — no run read this" and move on.
 
+If the item removes or rewords a line listed in `.ai-forge/protected/<skill>.json` (`ai-forge-update`'s `prior-guard.cjs --check` reports it), it needs a cited run that read the skill and shows the line fails or changes nothing. No such run → mark it `[○]` with "protected line — no run evidence". Moving the line to `references/` unchanged is allowed.
+
 If an improvement requires non-edit actions (adding a dependency, creating a new file, running a command), describe the action in the change summary and let the user decide whether to perform it.
 
 #### c. Show the change

@@ -5,7 +5,7 @@
  *   node scripts/aggregate-benchmark.cjs --trials <trials.json> --artifact <path>
  *     [--prior <benchmark.json>] [--min-pass-rate 0.8] [--max-flaky-std 0.2]
  *     [--max-regression 0.1] [--stage screen|confirm] [--state <dir>]
- *     [--retire-utility 0.35]
+ *     [--retire-utility 0.35] [--mode library] [--candidate <id>] [--seed 1]
  *
  * Reads a trial-results JSON (schema in references/benchmarking.md), computes per-eval
  * mean/std-dev per arm, flaky flags, whether the artifact was read at all (bypass),
@@ -17,6 +17,13 @@
  * --state <dir>    reads the prior run from <dir>/benchmarks/<artifact>.json when --prior
  *                  is absent, then writes the payload there and appends the run to
  *                  <dir>/history/<artifact>.json with the lifecycle roll-up.
+ *
+ * --mode library  every eval needs trials with arm 'library' (the whole installed roster,
+ *                  no instruction to use the artifact); gates on trigger misses and on
+ *                  interference, and reports memory-on against memory-off.
+ * --candidate <id> needs --state. Compares with the active benchmark in
+ *                  <dir>/benchmarks/, lists assertions the candidate fixed and broke, and
+ *                  writes only <dir>/candidates/<artifact>/<id>.json.
  *
  * Exits 0 on success (payload to stdout), 1 on failure (errors to stderr), 2 on an
  * invalid --stage. Zero dependencies.
@@ -44,6 +51,17 @@ const artifactPath = arg('--artifact');
 const stateDir = arg('--state');
 const STAGE = arg('--stage');
 const RETIRE_UTILITY = numArg('--retire-utility', 0.35);
+const MODE = arg('--mode');
+const SEED = numArg('--seed', 1);
+const candidateId = arg('--candidate');
+if (MODE !== null && MODE !== 'library') {
+  process.stderr.write(`ARGUMENT ERROR: --mode must be 'library' — got '${MODE}'.\n`);
+  process.exit(2);
+}
+if (candidateId !== null && (!stateDir || !/^[A-Za-z0-9._-]+$/.test(candidateId))) {
+  process.stderr.write('ARGUMENT ERROR: --candidate needs --state and an id of letters, digits, dot, dash or underscore.\n');
+  process.exit(2);
+}
 if (STAGE !== null && STAGE !== 'screen' && STAGE !== 'confirm') {
   process.stderr.write(`ARGUMENT ERROR: --stage must be 'screen' or 'confirm' — got '${STAGE}'.\n`);
   process.exit(2);
@@ -92,6 +110,7 @@ try {
 const artifactHash = `sha256:${crypto.createHash('sha256').update(artifactContent).digest('hex')}`;
 
 const artifactSlug = String(trials.artifact ?? 'artifact').replace(/[^A-Za-z0-9._-]/g, '-');
+const activePath = stateDir ? path.join(stateDir, 'benchmarks', `${artifactSlug}.json`) : null;
 const priorPath = arg('--prior') ?? (stateDir ? path.join(stateDir, 'benchmarks', `${artifactSlug}.json`) : null);
 const historyPath = stateDir ? path.join(stateDir, 'history', `${artifactSlug}.json`) : null;
 
@@ -112,6 +131,30 @@ function stats(nums) {
   return { mean, std: Math.sqrt(variance) };
 }
 const round = (n, p = 3) => (n === null ? null : Number(n.toFixed(p)));
+
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function bootstrapInterval(deltas) {
+  const vals = deltas.filter(n => n !== null && n !== undefined);
+  if (vals.length < 2) return null;
+  const random = seededRandom(SEED);
+  const means = [];
+  for (let i = 0; i < 2000; i += 1) {
+    let sum = 0;
+    for (let j = 0; j < vals.length; j += 1) sum += vals[Math.floor(random() * vals.length)];
+    means.push(sum / vals.length);
+  }
+  means.sort((x, y) => x - y);
+  return { low: round(means[49]), high: round(means[1949]), level: 0.95, resamples: 2000, tasks: vals.length };
+}
 
 function readRate(armTrials) {
   const known = armTrials.filter(t => typeof t.skill_read === 'boolean');
@@ -209,10 +252,53 @@ const failures = [];
 const regressions = [];
 const routingWarnings = [];
 
+const priorHistory = historyPath && fs.existsSync(historyPath) ? readJson(historyPath, 'HISTORY') : null;
+const historicalRate = priorHistory && priorHistory.lifecycle ? priorHistory.lifecycle.success_rate ?? null : null;
+const active = candidateId && activePath && fs.existsSync(activePath) ? readJson(activePath, 'ACTIVE') : null;
+const activeEvals = new Map((active && active.evals ? active.evals : []).map(e => [e.eval_id, e]));
+
+function libraryStats(libraryArm, withStats) {
+  const base = armStats(libraryArm);
+  const misrouted = {};
+  for (const t of libraryArm) {
+    if (t.skill_read === false && typeof t.opened_first === 'string' && t.opened_first) {
+      misrouted[t.opened_first] = (misrouted[t.opened_first] ?? 0) + 1;
+    }
+  }
+  const memory = state => stats(libraryArm.filter(t => t.memory === state).map(t => t.pass_rate)).mean;
+  const on = memory('on');
+  const off = memory('off');
+  return {
+    ...base,
+    misrouted,
+    memory_on_pass_rate_mean: round(on),
+    memory_off_pass_rate_mean: round(off),
+    interference: base.pass_rate_mean !== null && withStats.pass_rate_mean !== null
+      ? round(withStats.pass_rate_mean - base.pass_rate_mean)
+      : null,
+  };
+}
+
+function againstActive(evalId, assertions) {
+  const activeEval = activeEvals.get(evalId);
+  if (!activeEval || !Array.isArray(activeEval.assertions)) return null;
+  const before = new Map(activeEval.assertions.map(a => [a.text, a.with_pass_rate]));
+  const fixed = [];
+  const broken = [];
+  for (const a of assertions) {
+    const was = before.get(a.text);
+    if (was === undefined) continue;
+    if (was < 1 && a.with_pass_rate === 1) fixed.push(a.text);
+    if (was === 1 && a.with_pass_rate < 1) broken.push(a.text);
+  }
+  return { fixed, broken };
+}
+
 const evals = trials.evals.map((ev) => {
   const withArm = ev.trials.filter(t => t.arm === 'with_artifact');
   const baseArm = ev.trials.filter(t => t.arm === 'baseline');
   const naturalArm = ev.trials.filter(t => t.arm === 'natural');
+  const libraryArm = ev.trials.filter(t => t.arm === 'library');
   const withStats = armStats(withArm);
   const baseStats = armStats(baseArm);
   const deltaMean = withStats.pass_rate_mean !== null && baseStats.pass_rate_mean !== null
@@ -283,15 +369,44 @@ const evals = trials.evals.map((ev) => {
     );
   }
 
+  let library = null;
+  if (libraryArm.length) {
+    library = libraryStats(libraryArm, withStats);
+    const rivals = Object.keys(library.misrouted);
+    if (library.read_rate !== null && library.read_rate < 0.5) {
+      const line = `eval ${ev.eval_id}: opened in ${Math.round(library.read_rate * 100)}% of full-library runs${rivals.length ? ` — opened first instead: ${rivals.join(', ')}` : ''}`;
+      routingWarnings.push(line);
+      if (MODE === 'library') failures.push(`${line} (trigger miss)`);
+    }
+    if (MODE === 'library' && library.interference !== null && library.interference > MAX_REGRESSION) {
+      failures.push(`eval ${ev.eval_id}: pass_rate drops ${library.interference} with the whole roster installed (interference)`);
+    }
+    if (library.memory_on_pass_rate_mean !== null && library.memory_off_pass_rate_mean !== null
+      && library.memory_off_pass_rate_mean - library.memory_on_pass_rate_mean > MAX_REGRESSION) {
+      routingWarnings.push(`eval ${ev.eval_id}: pass_rate is ${round(library.memory_off_pass_rate_mean - library.memory_on_pass_rate_mean)} lower with prior-work context in the session (memory on)`);
+    }
+  } else if (MODE === 'library') {
+    failures.push(`eval ${ev.eval_id}: mode 'library' needs trials with arm 'library' — got none`);
+  }
+
+  const versus = candidateId ? againstActive(ev.eval_id, assertions) : null;
+  const priority = historicalRate !== null && withStats.pass_rate_mean !== null
+    ? round(Math.abs(withStats.pass_rate_mean - historicalRate))
+    : null;
+
   return {
     eval_id: ev.eval_id,
+    ...(typeof ev.category === 'string' ? { category: ev.category } : {}),
     with_artifact: withStats,
     baseline: baseStats,
     ...(naturalArm.length ? { natural: armStats(naturalArm) } : {}),
+    ...(library ? { library } : {}),
     delta_mean: deltaMean,
     flaky,
     mechanism,
+    priority,
     ...(assertions.length ? { assertions } : {}),
+    ...(versus ? { fixed: versus.fixed, broken: versus.broken } : {}),
   };
 });
 
@@ -346,8 +461,8 @@ if (STAGE) {
 const timestamp = new Date().toISOString();
 let lifecycle = null;
 let history = null;
-if (historyPath) {
-  history = fs.existsSync(historyPath) ? readJson(historyPath, 'HISTORY') : { artifact: trials.artifact, runs: [] };
+if (historyPath && !candidateId) {
+  history = priorHistory ?? { artifact: trials.artifact, runs: [] };
   const measured = summaryMechanism !== 'unmeasured' && summaryMechanism !== 'none' && summaryDelta !== null;
   history.runs.push({
     timestamp,
@@ -386,6 +501,36 @@ if (historyPath) {
   history.lifecycle = lifecycle;
 }
 
+const categories = {};
+for (const e of evals) {
+  if (!e.category) continue;
+  categories[e.category] ??= { evals: [], with: [], delta: [] };
+  categories[e.category].evals.push(e.eval_id);
+  if (e.with_artifact.pass_rate_mean !== null) categories[e.category].with.push(e.with_artifact.pass_rate_mean);
+  if (e.delta_mean !== null) categories[e.category].delta.push(e.delta_mean);
+}
+const byCategory = Object.fromEntries(Object.entries(categories).map(([name, c]) => [
+  name,
+  { evals: c.evals, with_pass_rate_mean: avg(c.with), delta_mean: avg(c.delta) },
+]));
+
+const libraryEvals = evals.filter(e => e.library);
+let candidate = null;
+if (candidateId) {
+  const fixedTotal = evals.reduce((n, e) => n + (e.fixed ? e.fixed.length : 0), 0);
+  const brokenTotal = evals.reduce((n, e) => n + (e.broken ? e.broken.length : 0), 0);
+  const passed = failures.length === 0;
+  candidate = {
+    id: candidateId,
+    active_timestamp: active ? active.timestamp : null,
+    compared: active !== null,
+    fixed_total: fixedTotal,
+    broken_total: brokenTotal,
+    partial_repair: !passed && fixedTotal > 0,
+    promote: passed && brokenTotal === 0 && STAGE === 'confirm',
+  };
+}
+
 const payload = {
   artifact: trials.artifact,
   artifact_hash: artifactHash,
@@ -403,7 +548,22 @@ const payload = {
     delta_mean: summaryDelta,
     read_rate: summaryRead,
     mechanism: summaryMechanism,
+    delta_interval: bootstrapInterval(evals.map(e => e.delta_mean)),
+    priority_order: evals.filter(e => e.priority !== null).sort((x, y) => y.priority - x.priority).map(e => e.eval_id),
   },
+  ...(Object.keys(byCategory).length ? { by_category: byCategory } : {}),
+  ...(libraryEvals.length ? {
+    library: {
+      pass_rate_mean: avg(libraryEvals.map(e => e.library.pass_rate_mean).filter(n => n !== null)),
+      read_rate: avg(libraryEvals.map(e => e.library.read_rate).filter(n => n !== null)),
+      delta_interval: bootstrapInterval(libraryEvals.map(e => (
+        e.library.pass_rate_mean !== null && e.baseline.pass_rate_mean !== null
+          ? e.library.pass_rate_mean - e.baseline.pass_rate_mean
+          : null
+      ))),
+    },
+  } : {}),
+  ...(candidate ? { candidate } : {}),
   ...(stage ? { stage } : {}),
   gate: { passed: failures.length === 0, failures },
   assertion_warnings: assertionWarnings,
@@ -417,8 +577,10 @@ const payload = {
 };
 
 if (stateDir) {
-  const benchmarkPath = path.join(stateDir, 'benchmarks', `${artifactSlug}.json`);
-  for (const [file, value] of [[benchmarkPath, payload], [historyPath, history]]) {
+  const writes = candidateId
+    ? [[path.join(stateDir, 'candidates', artifactSlug, `${candidateId}.json`), payload]]
+    : [[activePath, payload], [historyPath, history]];
+  for (const [file, value] of writes) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
   }

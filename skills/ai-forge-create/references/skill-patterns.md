@@ -88,3 +88,22 @@ Does the task have one correct output?
 **Picking Process when Navigation is right**: Long SKILL.md with inline content for 4 different sub-domains → loads everything every time; better to route and load only what's needed.
 
 **Picking Philosophy for technical tasks**: Philosophy is for art/craft/design. Don't use it for structured outputs — the "internalize then express" loop creates unpredictability where precision is needed.
+
+## Skill graph (entry + components)
+
+Use when one skill covers several jobs that never run together and its body passes the size limit even after references are split out. Below that size, references are cheaper: a graph adds a routing hop that can miss.
+
+```text
+skills/
+  release/SKILL.md            entry: description carries every trigger; body is a routing table
+  release-notes/SKILL.md      component
+  release-tag/SKILL.md        component
+```
+
+- **Entry** — the only member the router sees. Its body maps a condition to one component link (`[release-notes](../release-notes/SKILL.md)`) and holds the rules every component shares. No procedure.
+- **Component** — frontmatter `metadata:` with `component-of: <entry-name>`, and `disable-model-invocation: true` so it costs no resident tokens and cannot be routed to past the entry. Its description says what it does, for a reader; it carries no trigger phrases.
+- A component never links to a sibling. Shared content goes in the entry, or in a `references/` file of the entry.
+- `ai-forge-audit`'s `check-ecosystem.cjs` validates the graph: `broken_route`, `unreachable_component`, `resident_component`.
+
+Eval the entry, not the components alone: the failure a graph adds is the wrong route, and only a run through the entry shows it.
+

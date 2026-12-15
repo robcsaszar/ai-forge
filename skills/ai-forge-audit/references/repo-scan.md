@@ -10,8 +10,7 @@ How `scripts/scan-repo.cjs` and the sidecar state work, what each finding means,
 - [Onboarding an established repo](#onboarding-an-established-repo)
 - [Confirming same-job candidates](#confirming-same-job-candidates)
 - [Residency tiers and rule conversion](#residency-tiers-and-rule-conversion)
-- [CI and pre-commit](#ci-and-pre-commit)
-- [Usage log hook](#usage-log-hook)
+- [CI, pre-commit, and the usage log](#ci-pre-commit-and-the-usage-log)
 
 ## Sidecar layout
 
@@ -24,6 +23,10 @@ All forge state lives in one directory at the repo root. No scan writes into a s
   graveyard.json           retired skill names with the reason                               (commit it)
   benchmarks/<skill>.json  last benchmark payload — written by ai-forge-eval                 (commit it)
   history/<skill>.json     every benchmark run + lifecycle roll-up                           (commit it)
+  protected/<skill>.json   lines the model would not write unaided — written by ai-forge-update  (commit it)
+  candidates/<skill>/<id>.json  rejected or pending candidate runs — written by ai-forge-eval   (commit it)
+  traces/<skill>.json      observed run actions vs the static profile                        (commit it)
+  tools.json               optional: {"tools": [...]} — full tool names the harness exposes   (commit it)
   usage/skill-opens.ndjson which skill opened in which session — local telemetry             (gitignore it)
 ```
 
@@ -40,6 +43,8 @@ Run from the repo root. Every command is deterministic and makes no network call
 | `scan-repo.cjs --stamp <skill> --origin <url> --commit <sha>` | `sources.json` | Record where a copied skill came from |
 | `scan-repo.cjs --retire <skill> --reason "<text>"` | `graveyard.json` | Record a retired name so it is not regenerated |
 | `scan-repo.cjs --hash <skill>` | nothing | SHA-256 package hash of one skill |
+| `scan-repo.cjs --actions <skill>` | nothing | Every external or irreversible action in the bundle with its file and line, plus the body's rule lines — input for `ai-forge-recap`'s rule-to-action table |
+| `scan-repo.cjs --trace <trials.json> --skill <name> [--strict]` | `traces/<skill>.json` | Compare the `observed` actions of eval trials with the static profile and the declaration |
 
 Default roots are every `.<vendor>/skills` directory in the repo plus `skills/`. `--include-user` adds every `~/.<vendor>/skills`. Token counts are estimates (characters / 4) — compare them with each other, not with a bill.
 
@@ -53,6 +58,10 @@ Default roots are every `.<vendor>/skills` directory in the repo plus `skills/`.
 | `undeclared_capability` | error / warning | The bundle executes (error) or instructs (warning) network, credential, or destructive actions the description and `compatibility` never mention | Declare it, narrow it, or delete it. Then `ai-forge-recap` for the semantic check |
 | `remote_bootstrap` | error / warning | The bundle downloads and runs remote code | Remove it, or pin and vendor the script |
 | `understated_permissions` | warning | `allowed-tools` is declared and omits a tool the bundle needs | Correct the declaration |
+| `runtime_undeclared` | error | A run did something — command class, network host, write outside the workspace, env read — that the static scan did not find and the skill does not declare | Read the transcript. Either the skill instructs it in prose the scan cannot see (declare it), or the run left the skill's scope (add the rule that forbids it) |
+| `runtime_unstated` | warning | A run did something the static scan found and the description never states | Declare it |
+| `unknown_tool` | error | The skill names `mcp__<server>__<tool>` and `.ai-forge/tools.json` does not list it | Correct the name. A wrong tool name fails at run time, after the skill is trusted |
+| `unknown_tool_server` | warning | The skill names a tool on an MCP server no config file in the repo declares | Add the server, or state the requirement in `compatibility` |
 | `unpinned_dependency` | info | A package is installed or run with no version | Pin it when the skill ships to others |
 | `bloated_description` | warning | Resident text over the token budget on every message | Cut to trigger conditions |
 | `trigger_bid` | warning | The description commands the router ("you MUST read this before…") | State conditions; bids raise cost for the whole roster and dilute every other skill |
@@ -61,6 +70,18 @@ Default roots are every `.<vendor>/skills` directory in the repo plus `skills/`.
 | `provenance_drift` | warning | A stamped copy differs from the stamped upstream | Port the change upstream, or sync and stamp again |
 | `retired_name_in_use` | warning | A live skill carries a graveyard name | Confirm the revival was deliberate |
 | `retire_candidate` | warning | Lifecycle history recommends retirement | Decide with the user; `--retire` records it |
+
+`check-ecosystem.cjs` reports skill graphs (`graphs` in its output) with three findings:
+
+| Check | Level | Meaning | Action |
+|---|---|---|---|
+| `broken_route` | error | An entry links to a component `SKILL.md` that does not exist, or a component names an entry that does not exist | Fix the link or the `component-of` value |
+| `unreachable_component` | error | A component names an entry whose body never mentions it | Add the route, or drop `component-of` |
+| `resident_component` | warning | A component lacks `disable-model-invocation: true`, so the router can pick it past its entry and it costs resident tokens | Set the flag |
+
+**Split offer.** On `word_budget` for a skill whose body holds several jobs that never run in the same session, offer a split into an entry skill and component skills — `ai-forge-create`'s `references/skill-patterns.md` has the layout. One job with long detail → move detail to `references/`; a graph adds a routing hop and is the wrong fix.
+
+**Runtime trace.** `--trace` reads what trials recorded under `observed` (see `ai-forge-eval`'s `references/measurement.md`). The trace is what the run reported or a hook logged. It shows actions that occurred in those runs; it does not show that no other action can occur. Report it as "observed", never as "safe". Tool names are checked; tool parameter names are not.
 
 `unresolved_paths` in the report lists cited paths that match nothing in the repo. Most are files the skill creates at run time, which is why they are listed and not raised. Read them once at onboarding.
 
