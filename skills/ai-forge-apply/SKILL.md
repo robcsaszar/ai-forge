@@ -13,7 +13,7 @@ One change at a time, one approval at a time — no bundling, no skipping ahead.
 
 ### 1. Read the list
 
-Parse the numbered improvement list from context — the latest judge report or the list the user gave. A single item needs no board: after the git questions, announce it, apply it, show the change, and ask `(a)pprove, (r)evise, (s)kip, (o)bsolete, (Q)uit?`. If there are multiple lists, or an item's intent is unclear, ask once before starting — never mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
+Parse the numbered improvement list from context — the latest judge report or the list the user gave. A judge list labels each item `[defect]` or `[suggestion]`: the board holds the defects, and suggestions join it only when the user asks for them. A single item needs no board: after the git questions, announce it, apply it, show the change, and ask `(a)pprove, (r)evise, (s)kip, (o)bsolete, (Q)uit?`. If there are multiple lists, or an item's intent is unclear, ask once before starting — never mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
 
 If improvements reference specific files, verify them: a target is stale when the file is missing, or the text or line range the item cites is not in it. Run this check after the uncommitted-changes question — a stash can remove the text an item cites. If a target is stale, ask on its own turn, before the git opt-in and the board: "⚠ Target may be stale — <file> has changed since evaluation. Items may not apply cleanly. (c)ontinue / (Q)uit?"
 
@@ -96,7 +96,7 @@ When all items are processed, show the final board and a one-liner: `HITL comple
 
 ### Before the board
 
-Turns before the board, one per message, in this order: uncommitted-changes question (when there are any) → stale-target question (when a target is stale) → git opt-in → branch question (git mode) → the board.
+Turns before the board, one per message, in this order: list-clarification question (when the list or an item is unclear; its stop comes before any stash) → uncommitted-changes question (when there are any) → stale-target question (when a target is stale) → git opt-in → branch question (git mode) → the board.
 
 Check `git status --porcelain`. If uncommitted changes exist, warn and wait — this is the whole turn:
 

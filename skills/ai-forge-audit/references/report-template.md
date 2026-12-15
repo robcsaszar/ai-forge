@@ -42,9 +42,9 @@ _No repository issues found._ ← when clean
 
 ## Passing (B+)
 
-| Artifact | Type | Grade | Score |
-|----------|------|-------|-------|
-| ai-forge-Z | Skill | B | 98/120 (82%) |
+| Artifact | Type | Grade | Score | Defects |
+|----------|------|-------|-------|---------|
+| ai-forge-Z | Skill | B | 98/120 (82%) | none / <each defect, one line> |
 
 ## Not graded
 

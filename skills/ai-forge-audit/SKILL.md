@@ -14,7 +14,7 @@ Run the deterministic roster and repository checks, then batch-run ai-forge-judg
 | To onboard a repo that has skills | Phase 0 with `--init`, the `triage` list, then stop |
 | Grades | Phases 0–3 |
 
-Requires the `ai-forge-judge` skill. If it is not available in this environment (no `ai-forge-judge` under any platform's `skills/` root, and invoking it fails), stop: "ai-forge-judge skill not found — install it before running audit."
+Grades (Phases 1–3) require the `ai-forge-judge` skill; a findings-only or onboarding run does not. If grades are wanted and it is not available in this environment (no `ai-forge-judge` under any platform's `skills/` root, and invoking it fails), stop: "ai-forge-judge skill not found — install it before running audit." Offer the findings-only run.
 
 ---
 
@@ -42,7 +42,7 @@ These are properties of the roster and the repo, not of any single artifact. Eig
 
 **Findings only.** When the user asks only about the roster or the repo — stale references, capabilities, token cost, conflicts — render the Phase 0 sections and stop. Phases 1–3 cost one judge run per artifact; run them when grades are wanted.
 
-Render the findings as `## Ecosystem` and `## Repository` sections above the grade summary, in the reply unless the user names a file. If a script is missing or errors, head its section with `⚠ checks skipped — validator unavailable: <reason>` and continue to Phase 1 — these checks are additive, not a gate, but their absence must be visible, since they are exactly what per-artifact grades cannot see.
+Render the findings as `## Ecosystem` and `## Repository` sections above the grade summary, in the reply unless the user names a file. If a script is missing or errors, head its section with `⚠ checks skipped — validator unavailable: <reason>` and continue to Phase 1 (on the findings-only path, stop after rendering) — these checks are additive, not a gate, but their absence must be visible, since they are exactly what per-artifact grades cannot see.
 
 ### Phase 1 — Discover
 
@@ -75,8 +75,8 @@ If N > 10: output "About to run N evaluations — this may take several minutes.
 
 For each discovered artifact: one at a time when N ≤ 10 or there is no subagent tool; otherwise one subagent per artifact in grade-only mode, at most five at once, with a status line as each returns: the judge's references then load outside this context, which holds only grade lines.
 
-- **In this context** — invoke `ai-forge-judge` on the artifact and ask for "grade only". It returns a grade line — `<name> — <letter> (<score>/<max>, <pct>%)` — and the Numbered Improvements, with no full report: full reports for six or more artifacts flood the context. Keep up to 5 improvements (prefer compounding ones — fixing X enables Y to score higher; deprioritize cosmetic when structural issues exist).
-- **Subagents** — every subagent gets the same brief and the same model, the one this session runs on, named in the spawn call, so grades compare: "Run ai-forge-judge on <path>, grade only. Return the grade line and at most 5 numbered improvements, compounding ones first, nothing else." The orchestrator only records what returns.
+- **In this context** — invoke `ai-forge-judge` on the artifact and ask for "grade only". It returns a grade line — `<name> — <letter> (<score>/<max>, <pct>%)` — and the Numbered Improvements, each labelled `[defect]` or `[suggestion]`, with no full report: full reports for six or more artifacts flood the context. Keep every defect and up to 3 suggestions (prefer compounding ones — fixing X enables Y to score higher).
+- **Subagents** — every subagent gets the same brief and the same model, the one this session runs on, named in the spawn call, so grades compare: "Run ai-forge-judge on <path>, grade only. Return the grade line, every defect, and at most 3 suggestions, compounding ones first, each labelled, nothing else." The orchestrator only records what returns.
 
 Either way, record the name, the type (Skill / Agent), the grade line, and the improvements.
 
@@ -97,7 +97,7 @@ Sort results by grade ascending: F → D → C → B → A, by percentage ascend
 Split artifacts into two groups:
 
 - **Needs Work**: grade below B (< 80%)
-- **Passing**: grade B or above (≥ 80%)
+- **Passing**: grade B or above (≥ 80%); a passing artifact's defects go in its row
 
 Output a single markdown report. **MANDATORY — READ [`references/report-template.md`](references/report-template.md)** for its layout — on the findings-only path, use only its `## Ecosystem` and `## Repository` sections. It says when to omit a section. A Phase 0 error on a passing artifact stays in its Phase 0 section; the Passing row does not repeat it.
 

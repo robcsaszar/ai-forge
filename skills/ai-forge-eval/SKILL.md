@@ -58,7 +58,7 @@ For each eval, spawn **every arm in the same message** — with-artifact, baseli
 
 Record `skill_read` on every baseline: one that read the installed skill is contaminated — discard it and re-run.
 
-**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning — on the quick check and edit check routes only its first two sections (Was the artifact read, Natural arm); the rest in Benchmark mode or for the reproduce check. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it. It feeds routing warnings and the review page, never the delta.
+**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning — on the quick check and edit check routes only its first two sections (Was the artifact read, Natural arm); the rest in Benchmark mode or for the reproduce check. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it. It feeds routing warnings, never the delta.
 
 **Capture immediately on completion**: when each task notification arrives, record which run it was (plus trial index in benchmark mode) and read `duration_ms` and `subagent_tokens` from its `<usage>` block. An agent's result and its `<usage>` block can arrive in two separate messages, so a hand-back without usage is not yet a missing measurement — record `null`, and overwrite it if a later notification for that same task id carries the block. Never substitute a wall-clock guess. This data exists only at notification time and cannot be reconstructed afterward.
 
@@ -96,7 +96,7 @@ Before the analysis of Phases 4 and 5, put the raw outputs in front of the user.
 
 Fill [`assets/eval-review.html`](assets/eval-review.html) — substitute `__ARTIFACT_NAME__` and `__EVAL_DATA__` (a JSON array of `{id, name, prompt, with_artifact, baseline, assertions}`) and write it as `<scratch>/eval-review.html`, never into the skill directory. Surface it with a file-delivery tool if available; otherwise give the user the path. The page exports `feedback.json`; ask for its path and read it when they're done.
 
-The model grading its own artifact's output is the weakest signal here — a human glance catches what no assertion was written to catch. Skip only if the user declines. With no user present, write the file, do not wait, and report the review as pending.
+The model grading its own artifact's output is the weakest signal here — a human glance catches what no assertion was written to catch. Skip only on the quick check route or if the user declines. With no user present, write the file, do not wait, and report the review as pending.
 
 ---
 
@@ -106,7 +106,7 @@ MANDATORY READ: [`agents/arbiter.md`](agents/arbiter.md) — load only when Phas
 
 **Run Phase 4 when** (never on the quick check route): two versions are compared, any eval's delta is past ±0.1, or evals conflict (one delta positive, another negative).
 
-**Skip when**: every delta is within ±0.1, or the user requested grades only.
+**Skip when**, unless two versions are compared: every delta is within ±0.1, or the user requested grades only.
 
 Arbiter input: Output A (unlabeled), Output B (unlabeled), expectations list. Record which was which for Phase 5.
 

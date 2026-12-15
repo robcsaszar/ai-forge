@@ -94,7 +94,7 @@ Step 0 selects the groups. Read a group's reference only when Step 0 selects tha
 Read the target and identify which groups apply:
 
 ```text
-[ ] Is it a SKILL.md file?              → Score U + S; load references/agentskills-spec.md before S1. Do NOT load agent-dimensions.md or bash-dimensions.md.
+[ ] Is it a SKILL.md file?              → Score U + S; load references/agentskills-spec.md before S1. Do NOT load agent-dimensions.md; bash-dimensions.md only when the bash line below applies.
 [ ] Is it an agent definition (.agent.md)? → Score U + C. Do NOT load skill-dimensions.md.
 [ ] Is it a system prompt / CLAUDE.md?  → Score U + C. Do NOT load skill-dimensions.md.
 [ ] Does it contain bash/shell rules?   → Also score B. Load bash-dimensions.md.
@@ -126,9 +126,9 @@ If a section's classification is ambiguous (could be E or A), default to A. Neve
 
 ### Step 2: Structure Analysis
 
-Note prompt type(s), applicable groups, length, reference files, and loading/trigger mechanisms. Measure, do not estimate: `find <target dir> -type f` for the bundle, `wc -l` and `wc -w` for the body, the character count of `description`, and whether `name` equals the directory name.
+Note prompt type(s), applicable groups, length, reference files, and loading/trigger mechanisms. Measure, do not estimate: `find <target dir> -type f` for the bundle, `wc -l` and `wc -w` for the body, the character count of `description`, and whether `name` equals the directory name. No shell → list the bundle with Glob, take the line count from Read, and report the word count as "not measured".
 
-**Grade only.** When the caller wants a grade and no report, run Steps 0–4 and return the grade line and the Numbered Improvements. A full run reads the target, its bundle listing, and the references for its groups plus the report template and failure patterns — five files for a SKILL.md.
+**Grade only.** When the caller wants a grade and no report, run Steps 0–4, read the Improvement rules in `references/report-template.md`, and return the grade line, the Numbered Improvements (each labelled `[defect]` or `[suggestion]`), and the Status line. A full run reads the target, its bundle listing, and the references for its groups plus the report template and failure patterns — six files for a SKILL.md.
 
 ### Step 3: Score Each Applicable Dimension
 
@@ -192,3 +192,5 @@ ai-forge-judge can and should evaluate itself. The criteria must be self-consist
   **INSTEAD:** Leave expert content as written unless a transcript or eval result shows it misleading; say which evidence, in the improvement.
 - **NEVER** place Numbered Improvements before Detailed Analysis — the reader needs context before recommendations
   **INSTEAD:** Always write Detailed Analysis first, then Numbered Improvements immediately after.
+- **NEVER** fill the improvement list to a count, or present a suggestion as a must-fix — a judge that returns five items on every run never lets an artifact finish, and each applied rewording moves the text toward the model's default with no gain in grade
+  **INSTEAD:** Label each item `[defect]` or `[suggestion]` by the template's rules; report zero items when the text shows none; B or above with no defects is `done`.
