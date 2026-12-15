@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [0.11.4] - 2026-12-15
+
+### Changed
+
+- `ai-forge-update`: a run with no user lists scan findings under Assumptions and applies none; the eval re-run is in the branch where judge findings are applied; the light path names its two checks; the description adds the harden and merge triggers.
+- `ai-forge-apply`: the turns before the board have one stated order; an "unused" deletion is obsolete only when no cited run read the artifact; the fallback commit message format is stated; a failed commit hook is reported and never bypassed.
+- `ai-forge-recap`: output forms for a target that is not found and for a file with no claim; the rule-to-action table says where its rows came from; frontmatter has a `compatibility` field.
+- `ai-forge-audit`: Phase 2 is split into in-context and subagent modes; the reference read is scoped to the sections a run needs; the fallback roots match the scripts' scan; `compatibility` names the report file as a permitted write.
+- `ai-forge-eval`: a rule picks the route; the trigger check says how to run a query and read the result; the refiner gets no artifact path, and its example names behaviors only.
+
+### Fixed
+
+- `ai-forge-apply`: the stash is named and popped only when the run created it, so an older stash is never restored.
+- `ai-forge-eval`: the edit-check baseline of an artifact that is already edited comes from the prior revision.
+
 ## [0.11.3] - 2026-12-15
 
 ### Changed
@@ -193,6 +208,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [0.5.0] - 2026-07-10
 
+[0.11.4]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.4
 [0.11.3]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.3
 [0.11.2]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.2
 [0.11.1]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.1

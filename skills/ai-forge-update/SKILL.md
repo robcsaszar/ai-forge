@@ -1,15 +1,15 @@
 ---
 name: ai-forge-update
-description: "Updates an existing SKILL.md or agent definition. Use when an existing skill or agent needs revision, modification, or improvement, when an audit reports a stale reference, an undeclared capability, or a same-job conflict in it, when it does not trigger, or when it is ported to another platform. Don't use for creating new artifacts (ai-forge-create), or for only reporting on one — scoring (ai-forge-judge), drift (ai-forge-recap), behavior (ai-forge-eval). Triggers are edit SKILL.md, fix this skill, this skill is stale, update this agent."
+description: "Updates an existing SKILL.md or agent definition. Use when an existing skill or agent needs revision, modification, or improvement, when an audit reports a stale reference, an undeclared capability, or a same-job conflict in it, when it does not trigger, or when it is ported to another platform. Don't use for creating new artifacts (ai-forge-create), or for only reporting on one — scoring (ai-forge-judge), drift (ai-forge-recap), behavior (ai-forge-eval). Triggers are edit SKILL.md, fix this skill, this skill is stale, update this agent, harden this skill, merge duplicate skills."
 ---
 
 # AI Forge Update
 
 Understand before touching. Confirm before applying. Judge what you've done. `<skills root>` is the `skills` directory that holds this skill.
 
-**No user to answer** (called by an agent or a schedule, or told not to ask): Phase 0 drift takes `(i)gnore`, the Phase 1 loop takes `(c)ontinue` on the stated change only, `ai-forge-apply` gets the stated change pre-approved (its accept-all), and Phase 3 takes `(n)o` — list the judge findings, apply none; the zero-findings prompt takes `(a)ccept`. The recap confirm is skipped. A missing target still stops. List each assumption in the close-out.
+**No user to answer** (called by an agent or a schedule, or told not to ask): Phase 0 drift takes `(i)gnore`, the Phase 1 loop takes `(c)ontinue` on the stated change only, `ai-forge-apply` gets the stated change pre-approved (its accept-all), and Phase 3 takes `(n)o` — list the judge findings, apply none; the zero-findings prompt takes `(a)ccept`. The recap confirm is skipped. Scan findings loaded as drafts in Phase 1 are listed under Assumptions and not applied. A missing target still stops. List each assumption in the close-out.
 
-**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap and drift check, without the recap confirm prompt, the four-point consistency check on that one edit, `ai-forge-apply` on it, Phase 3 once; skip the elicitation loop, its reference, and the prior record; the Phase 3 check still runs. The full path costs an apply loop, a judge run, and a second apply loop.
+**Light path.** One edit the user states exactly (a description fix, one line) → Phase 0 recap and drift check, without the recap confirm prompt, the four-point consistency check on that one edit, `ai-forge-apply` on it, Phase 3 once (`prior-guard.cjs --check`, then one judge run); skip the elicitation loop, its reference, and the prior record. The full path costs an apply loop, a judge run, and a second apply loop.
 
 ---
 
@@ -67,7 +67,7 @@ If the change is a redesign — wrong phases, wrong scope, over half the body mo
 Two change types have their own procedure — load the reference only for that type:
 
 - **Two skills do the same job** (an audit `same_job` row, or found in Phase 0) → [`references/conflict-resolution.md`](references/conflict-resolution.md): merge, or one joint worked example in each. Its acceptance test is a co-load eval case, which `ai-forge-eval` defines.
-- **Harden** — move a mature skill's fixed step order and gates into a script, when its lifecycle tier in `.ai-forge/history/` is `mature` or above, or the user says it runs often → [`references/harden.md`](references/harden.md).
+- **Harden** — move a mature skill's fixed step order and gates into a script, when its lifecycle tier in `.ai-forge/history/` is `mature` or `proficient`, or the user says it runs often → [`references/harden.md`](references/harden.md).
 
 ### Loop
 
@@ -98,13 +98,7 @@ After each response, produce:
 
 ### What triggers each consistency flag
 
-**Rule conflict**: New NEVER contradicts an existing NEVER; new step breaks existing flow order.
-
-**Duplicate guidance**: New section covers the same ground as an existing one — flag and ask: "merge or replace?"
-
-**Principles violation**: NEVER missing WHY or INSTEAD. Any rule that restates what Claude does by default.
-
-**Scope unclear**: "Make it shorter" without specifying what to cut; "improve it" without specifying how. Resolve to specific sections or criteria before adding to the list.
+**Rule conflict**: a new NEVER contradicts an existing one, or a new step breaks the flow order. **Duplicate guidance**: ask "merge or replace?". **Principles violation**: a NEVER with no WHY or INSTEAD, or a rule that restates default behavior. **Scope unclear**: "make it shorter", "improve it" — resolve to named sections or criteria before the item joins the list.
 
 Loop does not advance on ambiguity, and all four checks run every iteration — "add a NEVER rule" sounds trivial and frequently introduces a rule conflict. Every item in the confirmed list must be independently actionable.
 
@@ -132,7 +126,7 @@ If a change added or removed a phase, a decision tree, or the NEVER list, run th
 
 ## Phase 3 — Judge & Apply
 
-For a skill, first run `node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir> --strict` from the repo root; on exit 10, READ [`references/prior-protection.md`](references/prior-protection.md) and restore the line or release it with run evidence before judging. Invoke `ai-forge-judge` on the modified artifact — never skip it: an added rule can contradict an older one or push the body past its limit, and only a read of the whole file shows it. Its report ends with one question — `Step through these with ai-forge-apply? (y)es / (n)o` — and that is the only prompt on that turn; do not ask it again. On `(y)`: invoke `ai-forge-apply` on the findings, then proceed to Phase 4. On `(n)`: treat it as zero findings applied and use the prompt below.
+For a skill, first run `node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir> --strict` from the repo root; on exit 10, READ [`references/prior-protection.md`](references/prior-protection.md) and restore the line or release it with run evidence before judging. Invoke `ai-forge-judge` on the modified artifact — never skip it: an added rule can contradict an older one or push the body past its limit, and only a read of the whole file shows it. Its report ends with one question — `Step through these with ai-forge-apply? (y)es / (n)o` — and that is the only prompt on that turn; do not ask it again. On `(y)`: invoke `ai-forge-apply` on the findings; applied findings are a behavior change (the judge grades the text, not the behavior), so re-run the `evals/` suite and report it in the close-out's **Eval** field; then proceed to Phase 4. On `(n)`: treat it as zero findings applied and use the prompt below.
 
 If apply applied zero findings (every item skipped or marked obsolete), surface:
 
@@ -140,7 +134,7 @@ If apply applied zero findings (every item skipped or marked obsolete), surface:
 No judge findings applied — (a)ccept current grade / (r)evise scope / (q)uit
 ```
 
-On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft — twice at most; a third `(r)` means the scope is wrong, so stop and say so. The judge grades the text, not the behavior: applied findings count as a behavior change — re-run the `evals/` suite before Phase 4 and report it in the close-out's **Eval** field.
+On `(r)`, return to Phase 1 with the judge report's improvement list pre-loaded as draft — twice at most; a third `(r)` means the scope is wrong, so stop and say so.
 
 If apply stalls on an item (same rejection after 3 revisions), surface:
 

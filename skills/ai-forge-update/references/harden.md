@@ -16,7 +16,7 @@ Each run of a prose workflow, the model works out the same ordering, branching, 
 
 Harden only when all three hold:
 
-- The skill runs often (lifecycle tier `mature` or higher, or the user says so).
+- The skill runs often (lifecycle tier `mature` or `proficient`, or the user says so).
 - Its steps have a fixed order with branches on **observable** values (an exit code, a file's presence, a parsed field).
 - Its evals pass. Hardening a skill that is still changing freezes the wrong thing.
 

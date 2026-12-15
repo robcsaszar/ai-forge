@@ -18,12 +18,12 @@ Return a JSON object only — no prose, no preamble:
 ```json
 {
   "winner": "with_artifact",
-  "win_reason": "The skill-guided output addressed all three expectations and used the required phase structure. The baseline skipped phase 2 entirely.",
-  "loss_diagnosis": "Baseline had no scaffolding to enforce phase structure — confirms the skill adds structural value.",
+  "win_reason": "The with_artifact output met all three expectations and ran every phase in order. The baseline output skipped phase 2 entirely.",
+  "loss_diagnosis": "The baseline output went from phase 1 to phase 3 with no check between them.",
   "improvements": [
-    { "priority": "high", "suggestion": "Phase 2 completion criterion is vague — agents skip it. Add an explicit checkable gate." },
-    { "priority": "medium", "suggestion": "Description missing 'step-through' as keyword — trigger may miss that phrasing." },
-    { "priority": "low", "suggestion": "NEVER section could be tightened — two rules overlap." }
+    { "priority": "high", "suggestion": "The with_artifact output ended phase 2 without stating a result. Make the run state a checkable result before phase 3." },
+    { "priority": "medium", "suggestion": "The output did not ask for approval per item when the request said 'step through'. Make that phrasing start the per-item loop." },
+    { "priority": "low", "suggestion": "The output stated the same limit twice in different words. Make the run state each limit once." }
   ]
 }
 ```

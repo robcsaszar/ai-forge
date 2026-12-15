@@ -13,7 +13,7 @@ One change at a time, one approval at a time — no bundling, no skipping ahead.
 
 ### 1. Read the list
 
-Parse the numbered improvement list from context — the latest judge report or the list the user gave. A single item needs no board: after the git questions, announce it, apply it, show the change, and ask `(a)pprove, (r)evise, (s)kip, (o)bsolete, (Q)uit?` — no accept-all, since no board was shown. If there are multiple lists, or an item's intent is unclear, ask once before starting — never mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
+Parse the numbered improvement list from context — the latest judge report or the list the user gave. A single item needs no board: after the git questions, announce it, apply it, show the change, and ask `(a)pprove, (r)evise, (s)kip, (o)bsolete, (Q)uit?`. If there are multiple lists, or an item's intent is unclear, ask once before starting — never mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
 
 If improvements reference specific files, verify them: a target is stale when the file is missing, or the text or line range the item cites is not in it. Run this check after the uncommitted-changes question — a stash can remove the text an item cites. If a target is stale, ask on its own turn, before the git opt-in and the board: "⚠ Target may be stale — <file> has changed since evaluation. Items may not apply cleanly. (c)ontinue / (Q)uit?"
 
@@ -51,7 +51,7 @@ Do not touch adjacent code, bundle items, or anticipate the next improvement. If
 
 If the item is a security or capability finding (an unsafe span, an undeclared network call, a credential read), the smallest change is a deletion or a narrower scope. Do not add warnings, wrappers, or boilerplate around the span — remove it, then say what the artifact can no longer do.
 
-If the item deletes or rewrites text on the grounds that it is unused, check the evidence it cites: a run that never read the artifact says nothing about that text. Mark the item `[○]` with "unmeasured — no run read this" and move on.
+If the item deletes or rewrites text on the grounds that it is unused, check the evidence it cites. No run cited, or a run that never read the artifact, says nothing about that text: mark the item `[○]` with "unmeasured — no run read this" and move on. A run that read the artifact and shows the text unused is evidence — apply the item.
 
 If the target is a skill and `.ai-forge/protected/<skill>.json` exists, an item that removes or rewords a line listed there (`node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir>` reports it after the edit; `<skills root>` is the `skills` directory that holds this skill; script absent → compare the edit with the record's lines by hand) needs a cited run that read the skill and shows the line fails or changes nothing. No such run → mark it `[○]` with "protected line — no run evidence". Moving the line to `references/` unchanged is allowed.
 
@@ -92,9 +92,11 @@ When all items are processed, show the final board and a one-liner: `HITL comple
 
 ## Git Workflow
 
-**Default: no git operations.** Commits are opt-in only — never commit unless the user explicitly requests it.
+**Default: no git operations.** Commits are opt-in only — never commit unless the user explicitly requests it, and never push: the human decides when.
 
 ### Before the board
+
+Turns before the board, one per message, in this order: uncommitted-changes question (when there are any) → stale-target question (when a target is stale) → git opt-in → branch question (git mode) → the board.
 
 Check `git status --porcelain`. If uncommitted changes exist, warn and wait — this is the whole turn:
 
@@ -102,7 +104,7 @@ Check `git status --porcelain`. If uncommitted changes exist, warn and wait — 
 ⚠ Uncommitted changes detected. (s)tash / (c)ontinue / (Q)uit?
 ```
 
-On `(s)tash`: run `git stash`, then `git stash pop` on every exit — Done (after the commit in git mode), `Q`, a pause, or the all-stale stop — and report any conflict; do not resolve it for the user.
+On `(s)tash`: run `git stash push -u -m ai-forge-apply`, then — only when that created an entry — `git stash pop` on every exit — Done (after the commit in git mode), `Q`, a pause, or the all-stale stop — and report any conflict; do not resolve it for the user.
 
 Then, on its own turn, check if the user wants git integration:
 
@@ -122,11 +124,9 @@ If git mode was enabled and at least one item was approved:
 All changes applied. Commit? (y)es / (n)o — leave staged
 ```
 
-On `y`: stage and commit once. After `(c)ontinue` a file can also hold the user's own edits: stage only files this run alone changed, name each file that holds both, and leave its staging to the user. Message format: the repo's commit convention when it has one (its `AGENTS.md` or a commit-message hook) — otherwise `[-] <summary of all applied changes>` — use ticket number from branch name if available.
+On `y`: stage and commit once. After `(c)ontinue` a file can also hold the user's own edits: stage only files this run alone changed, name each file that holds both, and leave its staging to the user. Message format: the repo's commit convention when it has one (its `AGENTS.md` or a commit-message hook) — otherwise `[<ticket>] <summary of all applied changes>`, the ticket number taken from the branch name, `[-]` when it has none. A commit hook fails → report its output and leave the files staged; never pass `--no-verify`.
 
 On `n`: stage by the same rule and leave the files uncommitted.
-
-**NEVER push automatically.** The human decides when to push.
 
 ## NEVER
 
