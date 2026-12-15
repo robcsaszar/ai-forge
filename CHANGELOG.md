@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [0.11.1] - 2026-12-15
+
+### Changed
+
+- `ai-forge-audit`: the report template is in `references/report-template.md`, loaded in Phase 3. Discovery uses the same roots as the scripts, `skills/` included. The report has a "Not graded" section for a failed judge run. Results sort by percentage within a grade. A run with no baseline and no user continues and says staleness was not compared.
+- `ai-forge-eval`: the Phase 4 run and skip rules cover every delta. The arbiter ship gate applies to a single run; benchmark mode uses the `--stage confirm` verdict. The aggregate command works from the repo root.
+- `ai-forge-recap`: verdict criteria come before the output format; the post-recap action menu is in `references/post-recap.md`, loaded only when there are findings and a user.
+
 ## [0.11.0] - 2026-12-15
 
 ### Added
@@ -161,6 +169,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [0.5.0] - 2026-07-10
 
+[0.11.1]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.1
 [0.11.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.11.0
 [0.10.1]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.10.1
 [0.10.0]: https://github.com/robcsaszar/ai-forge/releases/tag/v0.10.0
