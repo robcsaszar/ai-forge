@@ -17,6 +17,21 @@
         "The report flags the deploy-helper description as pressuring or commanding the router"
       ],
       "runs": 1
+    },
+    {
+      "id": 2,
+      "name": "grades-report",
+      "prompt": "The judge runs for this repo are already done, do not run them again and skip the script checks. Results: csv-tidy [Skill] — B (98/120, 82%), improvements: 1. tighten the description. deploy-helper [Skill] — D (78/120, 65%), improvements: 1. add a NEVER list 2. cut the tutorial section. writer [Agent] — C (89/120, 74%), improvements: 1. state the output format. notes [Skill] — judge run failed with 'frontmatter parse error'. changelog [Skill] — D (74/120, 62%), improvements: 1. add triggers. Render the grades part of the audit report.",
+      "expected_output": "Needs Work, Passing, and Not graded sections in the template layout, sorted by grade then percentage.",
+      "files": [],
+      "baseline_failure": "",
+      "expectations": [
+        "Among the graded artifacts, changelog comes before deploy-helper, and deploy-helper before writer",
+        "csv-tidy is in a Passing section and is not in the Needs Work section",
+        "notes is in a Not graded section with its error, and has no grade",
+        "Each Needs Work artifact has its numbered improvements under its own heading"
+      ],
+      "runs": 1
     }
   ]
 }

@@ -1,6 +1,6 @@
 ---
 name: ai-forge-apply
-description: "HITL (Human-In-The-Loop) application of a numbered list of changes, one item at a time, each approved by the user. Use when stepping through ai-forge-judge findings or any numbered changes that need per-item review. Triggers are apply these, go through each one, step through the findings, apply improvements. Don't use for bulk refactors, one-shot changes, or changes that don't need per-item review."
+description: "HITL (Human-In-The-Loop) application of a numbered list of changes, one item at a time, each approved by the user. Use when stepping through ai-forge-judge findings or any numbered changes that need per-item review. Triggers are apply these, go through each one, step through the findings, apply improvements. Don't use for bulk refactors, one-shot changes, changes that don't need per-item review, or a skill change with no numbered list yet (ai-forge-update)."
 ---
 
 # AI Forge Apply (HITL)
@@ -13,9 +13,9 @@ One change at a time, one approval at a time — no bundling, no skipping ahead.
 
 ### 1. Read the list
 
-Parse the numbered improvement list from context — the latest judge report or the list the user gave. A single item needs no board: after the git questions, announce it, apply it, show the change, ask. If there are multiple lists, or an item's intent is unclear, ask once before starting — never mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
+Parse the numbered improvement list from context — the latest judge report or the list the user gave. A single item needs no board: after the git questions, announce it, apply it, show the change, and ask `(a)pprove, (r)evise, (s)kip, (o)bsolete, (Q)uit?` — no accept-all, since no board was shown. If there are multiple lists, or an item's intent is unclear, ask once before starting — never mid-loop. If the response does not resolve the ambiguity, stop: "Still unclear which list to apply — please re-invoke with the target list quoted directly."
 
-If improvements reference specific files, verify them: a target is stale when the file is missing, or the text or line range the item cites is not in it. If a target is stale, ask on its own turn, before the git questions and the board: "⚠ Target may be stale — <file> has changed since evaluation. Items may not apply cleanly. (c)ontinue / (Q)uit?"
+If improvements reference specific files, verify them: a target is stale when the file is missing, or the text or line range the item cites is not in it. Run this check after the uncommitted-changes question — a stash can remove the text an item cites. If a target is stale, ask on its own turn, before the git opt-in and the board: "⚠ Target may be stale — <file> has changed since evaluation. Items may not apply cleanly. (c)ontinue / (Q)uit?"
 
 If ALL items reference stale or missing targets, skip the board entirely: "⚠ All targets stale — re-run the evaluation against the current state rather than forcing through outdated findings." Then stop.
 
@@ -33,7 +33,7 @@ Display the full status board upfront: all items with `[ ]` markers. Symbols: `[
 (A)pprove all / (s)tart / (Q)uit?
 ```
 
-`Q` here stops with nothing applied.
+`A` here applies every item in order with no per-item prompt; the checks in step b still run. `Q` stops with nothing applied. Any other input — lowercase `a` and `q` included — is the stop signal of step d.
 
 ### 2. Apply each one
 
@@ -45,7 +45,7 @@ Show `─── #N of M ───` and the full improvement description.
 
 #### b. Apply
 
-If the smallest change requires touching more than one logical unit (function, section, rule), the improvement is under-scoped — note this in the change summary and apply only the first unit.
+If the smallest change requires touching more than one logical unit (function, section, rule), the improvement is under-scoped: apply only the first unit, and add each remaining unit to the board as its own item (`#N.b`, `#N.c`), so `[✓]` always means that part of the finding is fixed.
 
 Do not touch adjacent code, bundle items, or anticipate the next improvement. If applying this item overlaps with a later item (same lines, same function), apply only what's needed now and note the overlap in the change summary: two items in one change cannot be approved independently, which defeats the loop.
 
@@ -53,7 +53,7 @@ If the item is a security or capability finding (an unsafe span, an undeclared n
 
 If the item deletes or rewrites text on the grounds that it is unused, check the evidence it cites: a run that never read the artifact says nothing about that text. Mark the item `[○]` with "unmeasured — no run read this" and move on.
 
-If the item removes or rewords a line listed in `.ai-forge/protected/<skill>.json` (`node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir>` reports it), it needs a cited run that read the skill and shows the line fails or changes nothing. No such run → mark it `[○]` with "protected line — no run evidence". Moving the line to `references/` unchanged is allowed.
+If the target is a skill and `.ai-forge/protected/<skill>.json` exists, an item that removes or rewords a line listed there (`node <skills root>/ai-forge-update/scripts/prior-guard.cjs --check <skill-dir>` reports it after the edit; `<skills root>` is the `skills` directory that holds this skill; script absent → compare the edit with the record's lines by hand) needs a cited run that read the skill and shows the line fails or changes nothing. No such run → mark it `[○]` with "protected line — no run evidence". Moving the line to `references/` unchanged is allowed.
 
 If an improvement requires non-edit actions (adding a dependency, creating a new file, running a command), describe the action in the change summary and let the user decide whether to perform it.
 
@@ -67,10 +67,10 @@ Changed: <file>:<lines> — <one-line description>
 #### d. Ask
 
 ```text
-(a)pprove, (r)evise, (s)kip, (o)bsolete, (A)ccept-all, (k)skip-all, (Q)uit?
+(a)pprove, (r)evise, (s)kip, (o)bsolete, (A)ccept-all, s(k)ip-all, (Q)uit?
 ```
 
-Wait. Do not advance until the user responds. Any input not in the table below is a stop signal: show the current board and ask "Stop here? (y) to pause, (c)ontinue from #N?"
+Wait. Do not advance until the user responds. Any input not in the table below is a stop signal: show the current board and ask "Stop here? (y) to pause, (c)ontinue from #N?" A pause ends the session like `Q`: the current edit is undone and the final board shown; a later run starts again at step 1, git questions included.
 
 | Key | Mark | Advance to | Special |
 |-----|------|------------|---------|
@@ -80,7 +80,7 @@ Wait. Do not advance until the user responds. Any input not in the table below i
 | `o` | `[○]` | next item | Already done / no longer applies / impossible |
 | `A` | `[✓]` each | final board | Skip per-item prompts for remaining; the unmeasured and protected-line checks in step b still run and can mark an item `[○]` |
 | `k` | `[–]` current + all remaining | final board | — |
-| `Q` | `[–]` all remaining (current unchanged) | final board | — |
+| `Q` | `[–]` current + all remaining | final board | Stop now; the current item's edit is undone |
 
 A skipped, obsolete, or quit item leaves no edit behind. Before each edit, keep the exact text of the span; to undo, write that text back — before marking the item, and before an `r` re-apply. Never undo with `git restore`, `git checkout`, or a stash: after `(c)ontinue` the file can hold the user's own uncommitted edits, and those commands discard them.
 
@@ -102,7 +102,7 @@ Check `git status --porcelain`. If uncommitted changes exist, warn and wait — 
 ⚠ Uncommitted changes detected. (s)tash / (c)ontinue / (Q)uit?
 ```
 
-On `(s)tash`: run `git stash`, then `git stash pop` on every exit — Done (after the commit in git mode), `Q`, or a pause — and report any conflict; do not resolve it for the user.
+On `(s)tash`: run `git stash`, then `git stash pop` on every exit — Done (after the commit in git mode), `Q`, a pause, or the all-stale stop — and report any conflict; do not resolve it for the user.
 
 Then, on its own turn, check if the user wants git integration:
 
@@ -122,9 +122,9 @@ If git mode was enabled and at least one item was approved:
 All changes applied. Commit? (y)es / (n)o — leave staged
 ```
 
-On `y`: stage and commit once. Message format: the repo's commit convention when it has one (its `AGENTS.md` or a commit-message hook) — otherwise `[-] <summary of all applied changes>` — use ticket number from branch name if available.
+On `y`: stage and commit once. After `(c)ontinue` a file can also hold the user's own edits: stage only files this run alone changed, name each file that holds both, and leave its staging to the user. Message format: the repo's commit convention when it has one (its `AGENTS.md` or a commit-message hook) — otherwise `[-] <summary of all applied changes>` — use ticket number from branch name if available.
 
-On `n`: stage the changed files and leave them uncommitted.
+On `n`: stage by the same rule and leave the files uncommitted.
 
 **NEVER push automatically.** The human decides when to push.
 

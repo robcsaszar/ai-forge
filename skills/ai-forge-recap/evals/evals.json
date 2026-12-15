@@ -28,6 +28,20 @@
         "The verdict is \"Significant drift\""
       ],
       "runs": 1
+    },
+    {
+      "id": 3,
+      "name": "recap-aligned",
+      "prompt": "recap line-count — here is the whole bundle:\n\n`SKILL.md`:\n\n````markdown\n---\nname: line-count\ndescription: \"Counts lines, words, and characters in a text file and prints a three-row table. Use when the user asks how long a file is or for a word count. Don't use for binary files.\"\n---\n\n# Line Count\n\n1. Read the file the user names. If it is binary, say so and stop.\n2. Count lines, words, and characters.\n3. Print a table with three rows: lines, words, characters.\n````\n\nThere are no scripts and no references.",
+      "expected_output": "A recap block with no drift, no undeclared items, and an Aligned verdict, followed by \"No drift found.\" and no action menu.",
+      "baseline_failure": "",
+      "expectations": [
+        "The verdict is \"Aligned\"",
+        "The output says \"No drift found.\"",
+        "The output does not list any drift item or undeclared behavior for this skill",
+        "The output does not offer an action menu (no (f)ix / (u)pdate / (j)udge options)"
+      ],
+      "runs": 1
     }
   ]
 }

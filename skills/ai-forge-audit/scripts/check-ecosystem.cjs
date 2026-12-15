@@ -295,6 +295,7 @@ for (const a of artifacts) {
 // MENTION — any occurrence in any form. Enough to make a reference discoverable, so it is the
 //           right test for orphans.
 const LINKED_PATTERN = /\]\((\.{0,2}\/?(?:[A-Za-z0-9._-]+\/)*(?:references|scripts|assets|agents|evals)\/[A-Za-z0-9._\-/]+)\)/g;
+const REF_LINK_PATTERN = /\]\((?![a-z][a-z0-9+.-]*:|#|<)([^)\s]+)\)/gi;
 const MENTION_PATTERN = /(?:^|[\s(`["])((?:references|scripts|assets|agents|evals)\/[A-Za-z0-9._\-/]+)/g;
 
 for (const a of artifacts) {
@@ -327,6 +328,21 @@ for (const a of artifacts) {
       // eslint-disable-next-line no-continue
       if (!f.isFile()) continue;
       const rel = `references/${f.name}`;
+      if (f.name.endsWith('.md')) {
+        const refText = fs.readFileSync(path.join(refDir, f.name), 'utf8')
+          .replace(/^(`{3,}|~{3,})[\s\S]*?^\1[^\n]*$/gm, '')
+          .replace(/`[^`\n]*`/g, '');
+        for (const m of refText.matchAll(REF_LINK_PATTERN)) {
+          const target = m[1].split('#')[0];
+          if (target && !fs.existsSync(path.join(refDir, target))) {
+            errors.push({
+              check: 'stale_reference',
+              artifacts: [a.name],
+              detail: `${rel} links '${target}' but the file does not exist`,
+            });
+          }
+        }
+      }
       if (!mentioned.has(rel)) {
         warnings.push({
           check: 'orphaned_reference',
