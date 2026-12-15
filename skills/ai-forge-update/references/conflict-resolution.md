@@ -61,4 +61,4 @@ Use the same example text in both files. Keep it short enough to fit the body li
 
 ## Verify
 
-Add a co-load case to the suite of each skill (`ai-forge-eval`, `references/measurement.md` › Co-load case): both skills available, assertions drawn from each side's exclusive rules. The change is accepted when rules from both sides hold in the same run. Compare against a snapshot of the unresolved pair — the baseline arm should show the takeover the fix removes.
+Add a co-load case to the suite of each skill (run `ai-forge-eval`; it defines the co-load case): both skills available, assertions drawn from each side's exclusive rules. The change is accepted when rules from both sides hold in the same run. Compare against a snapshot of the unresolved pair — the baseline arm should show the takeover the fix removes.

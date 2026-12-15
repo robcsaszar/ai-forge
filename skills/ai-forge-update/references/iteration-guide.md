@@ -57,8 +57,8 @@ Change one thing, re-run, observe. Changing three and re-running tells you the a
 not which change moved it — and if two changes pull in opposite directions the net can read as
 "no effect" while both are doing damage.
 
-Re-run the artifact's `evals/` suite after every change and treat a failure like a failing unit
-test, not like a flaky run to be re-rolled.
+Re-run the artifact's `evals/` suite after every behavior change and treat a failure like a failing unit
+test, not like a flaky run to be re-rolled. A list of independent wording fixes may run once, after the judge step.
 
 ## Don't overfit
 

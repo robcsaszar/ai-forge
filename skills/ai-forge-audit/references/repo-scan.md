@@ -71,6 +71,19 @@ Default roots are every `.<vendor>/skills` directory in the repo plus `skills/`.
 | `retired_name_in_use` | warning | A live skill carries a graveyard name | Confirm the revival was deliberate |
 | `retire_candidate` | warning | Lifecycle history recommends retirement | Decide with the user; `--retire` records it |
 
+`check-ecosystem.cjs` roster findings:
+
+| Check | Level | Meaning | Action |
+|---|---|---|---|
+| `trigger_collision` | warning | Two descriptions share enough keywords to compete for the same triggers | Differentiate them or add negative triggers through `ai-forge-update` |
+| `duplicate_name` | warning | One name is installed in more than one root; install location decides which copy runs | Keep one copy, or stamp the copy and track it as provenance |
+| `near_duplicate_name` | warning | Names are identical after separators are removed | Rename one |
+| `name_directory_mismatch` | error | Frontmatter `name` differs from the directory name; the skill does not resolve | Make them match |
+| `stale_reference` | error | `SKILL.md` links a bundle file that does not exist | Restore the file or fix the link |
+| `orphaned_reference` | warning | A file under `references/` is never named in `SKILL.md`; it never loads | Link it with a load condition, or delete it |
+| `pinned_model` | error | Frontmatter pins a dated model ID | Use a family alias or omit the field |
+| `word_budget` | warning | The body is over the word budget and loads whole on every invocation | Move depth to `references/`; see Split offer below |
+
 `check-ecosystem.cjs` reports skill graphs (`graphs` in its output) with three findings:
 
 | Check | Level | Meaning | Action |

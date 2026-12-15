@@ -6,7 +6,13 @@ compatibility: "Needs node. Staleness checks run read-only git commands. Writes 
 
 # AI Forge Audit
 
-Run the deterministic roster and repository checks, then batch-run ai-forge-judge across every skill and agent in the repo. One consolidated report — findings, grades, priority order. No artifact is changed; the only files written are sidecar state under `.ai-forge/`, and only when the user asks to onboard, stamp, or retire.
+Run the deterministic roster and repository checks, then batch-run ai-forge-judge across every skill and agent in the repo. One consolidated report — findings, grades, priority order. No artifact is changed; the only files written are sidecar state under `.ai-forge/`, and only when the user asks to onboard, stamp, retire, or trace (the optional usage-log hook appends there too). Both scripts are local: no network access; `git` runs read-only.
+
+| The user wants | Run |
+|---|---|
+| Roster or repo findings only | Phase 0, then stop |
+| To onboard a repo that has skills | Phase 0 with `--init`, the `triage` list, then stop |
+| Grades | Phases 0–3 |
 
 Requires the `ai-forge-judge` skill. If it is not available in this environment (no `ai-forge-judge` under any platform's `skills/` root, and invoking it fails), stop: "ai-forge-judge skill not found — install it before running audit."
 
@@ -25,9 +31,7 @@ node <skill-dir>/scripts/scan-repo.cjs
 
 **MANDATORY — READ [`references/repo-scan.md`](references/repo-scan.md)** for the finding-to-action table, the sidecar layout, and the same-job confirmation step. Do NOT load [`references/ci-and-hooks.md`](references/ci-and-hooks.md) unless the user asks to wire CI, pre-commit, or the usage log.
 
-Both scripts are local: no network access. `check-ecosystem.cjs` only reads. `scan-repo.cjs` reads the roots, runs read-only `git` commands, and writes under `.ai-forge/` only for `--init`, `--stamp`, `--retire`, and `--trace`.
-
-`check-ecosystem.cjs` returns `errors` and `warnings` for roster-level problems no per-artifact grade can see — trigger collisions, duplicate and shadowed names, name/directory mismatches, stale reference links, orphaned reference files, dated model pins, body word budgets, broken skill-graph routes — plus `same_job_candidates`. `scan-repo.cjs` returns what the repository does to the roster: repo paths, flags, and symbols a skill cites that changed since the baseline commit; capabilities a bundle has and does not declare; resident token cost per root; provenance drift; lifecycle; and a `triage` order.
+`check-ecosystem.cjs` returns roster-level `errors` and `warnings` no per-artifact grade can see, plus `same_job_candidates`. `scan-repo.cjs` returns what the repository does to the roster — staleness, capabilities, resident token cost, provenance, lifecycle — and a `triage` order. The reference gives the meaning and the action for each check.
 
 These are properties of the roster and the repo, not of any single artifact. Eight skills can each score an A while two of them do the same job, a third cites a file renamed last month, and a fourth ships a script that posts to a URL its description never mentions.
 
@@ -63,7 +67,7 @@ For each root below, Glob with the listed `path` + `pattern`. A root that doesn'
 
 The artifact name is the match's parent directory (skills) or file stem (agents). `.agents/skills` is a cross-tool alias for `.gemini/skills` — if a name appears under both, count it once (`.agents/` wins: it is the copy more than one tool reads). When the same skill name exists under two *different* platforms, report each separately, labelled by platform.
 
-If zero artifacts found across all roots: output "No skills or agents found." and stop.
+If zero artifacts found across all roots: render the Phase 0 sections, then "No skills or agents found.", and stop.
 
 ### Phase 2 — Evaluate
 
@@ -71,7 +75,7 @@ If N > 10: output "About to run N evaluations — this may take several minutes.
 
 For each discovered artifact: one at a time when N ≤ 10 or there is no subagent tool; otherwise one subagent per artifact in grade-only mode, at most five at once, with a status line as each returns: the judge's references then load outside this context, which holds only grade lines.
 
-1. Invoke `ai-forge-judge` on it in its grade-only mode: the grade line and the numbered improvements, no full report.
+1. Invoke `ai-forge-judge` on it and ask for "grade only". It returns a grade line — `<name> — <letter> (<score>/<max>, <pct>%)` — and the Numbered Improvements, with no full report: full reports for six or more artifacts flood the context.
 2. From the judge output, extract and record:
    - Artifact name
    - Type (Skill / Agent)
@@ -98,7 +102,7 @@ Split artifacts into two groups:
 - **Needs Work**: grade below B (< 80%)
 - **Passing**: grade B or above (≥ 80%)
 
-Output a single markdown report. **READ [`references/report-template.md`](references/report-template.md)** for its layout — on the findings-only path, use only its `## Ecosystem` and `## Repository` sections.
+Output a single markdown report. **MANDATORY — READ [`references/report-template.md`](references/report-template.md)** for its layout — on the findings-only path, use only its `## Ecosystem` and `## Repository` sections.
 
 If all artifacts pass: omit the "Needs Work" section.
 If no artifacts pass: omit the "Passing" section.
@@ -107,10 +111,6 @@ If no judge run errored: omit the "Not graded" section. A Phase 0 error on a pas
 ---
 
 ## NEVER
-
-- **NEVER display full judge reports inline for each artifact**
-  **Instead:** Extract only grade, score, and top 1–5 numbered improvements per artifact.
-  **Why:** Unfiltered judge output for 6+ artifacts floods the context window.
 
 - **NEVER apply any fixes during an audit run**
   **Instead:** Output the report only. Direct the user to `ai-forge-apply` or `ai-forge-update` for remediation. Sidecar writes the user asked for (`--init`, `--stamp`, `--retire`) are not fixes.

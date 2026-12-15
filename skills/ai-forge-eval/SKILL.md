@@ -1,6 +1,6 @@
 ---
 name: ai-forge-eval
-description: "Behavioral eval for skills and agents — whether the artifact actually changes model behavior, and whether its description triggers. Use when verifying a skill or agent works in practice, or when tracking its performance across repeated runs to catch regressions. Triggers are test this skill, test this agent, does this skill work, behavioral eval, run eval, benchmark, track regression, verify outputs, does the skill trigger, trigger eval. Don't use for rubric-only scoring — that's ai-forge-judge."
+description: "Behavioral eval for skills and agents — whether the artifact actually changes model behavior, and whether its description triggers. Use when verifying a skill or agent works in practice, or when tracking its performance across repeated runs to catch regressions. Triggers are test this skill, test this agent, does this skill work, behavioral eval, run eval, benchmark, track regression, verify outputs, does the skill trigger, trigger eval. Don't use for rubric-only scoring (ai-forge-judge), or for tests and performance benchmarks of application code."
 ---
 
 # AI Forge Eval
@@ -11,7 +11,7 @@ Works for SKILL.md (skills) and .agent.md (agents). Same phases; Phase 2 setup d
 
 | Route | Runs |
 |---|---|
-| Quick check | Phases 0–3 and 5 on one eval, one trial per arm; report it as a single run |
+| Quick check | Phases 0–3 and 5 (no 3b) on one eval, one trial per arm; report it as a single run |
 | Edit check | Phases 0–5, baseline = snapshot |
 | Benchmark | Phases 0–5 with trials, then Benchmark mode |
 | Trigger check | Phase 6 only |
@@ -51,7 +51,7 @@ Prefer prompts drawn from a baseline probe (`ai-forge-create` Phase 1b) over the
 
 ## Phase 2 — Spawn Parallel
 
-For each eval, spawn the **with-artifact and baseline runs in the same message** (never sequentially).
+For each eval, spawn **every arm in the same message** — with-artifact, baseline, and natural when run — never sequentially.
 
 **With-artifact run**: give it the eval prompt. For skills: add "Use the `<skill-name>` skill for this task." For agents: paste the agent's full instructions as the system context.
 
@@ -60,7 +60,9 @@ For each eval, spawn the **with-artifact and baseline runs in the same message**
 - **New artifact** — identical eval prompt (a changed prompt confounds the delta), no skill instruction, no agent context. Plain assistant response.
 - **Improving an existing artifact** — snapshot the current version first (`cp -r <path> <scratch>/snapshot/`, `<scratch>` being a temp directory outside the repo), then point the baseline at the snapshot: its brief names the scratch path, and it must not load the installed skill of that name, or the delta reads zero. "No artifact" is the wrong control when the question is whether the change helped; it measures the artifact's existence, not the edit.
 
-**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it.
+Record `skill_read` on every baseline: one that read the installed skill is contaminated — discard it and re-run.
+
+**MANDATORY — READ [`references/measurement.md`](references/measurement.md)** before spawning. Record `skill_read` (`true`/`false`/`null`, from the transcript) on every with-artifact trial. For a model-invoked skill add a **natural** arm in every mode: same prompt, no instruction to use it. It feeds routing warnings and the review page, never the delta.
 
 **Capture immediately on completion**: when each task notification arrives, record which run it was (plus trial index in benchmark mode) and read `duration_ms` and `subagent_tokens` from its `<usage>` block. An agent's result and its `<usage>` block can arrive in two separate messages, so a hand-back without usage is not yet a missing measurement — record `null`, and overwrite it if a later notification for that same task id carries the block. Never substitute a wall-clock guess. This data exists only at notification time and cannot be reconstructed afterward.
 
@@ -100,7 +102,7 @@ A with-artifact run that never read the artifact is a **skill bypass** — `mech
 
 Before analyzing anything yourself, put the raw outputs in front of the user.
 
-Fill [`assets/eval-review.html`](assets/eval-review.html) — substitute `__ARTIFACT_NAME__` and `__EVAL_DATA__` (a JSON array of `{id, name, prompt, with_artifact, baseline, assertions}`) and write it as `eval-review.html` beside the eval suite. Surface it with a file-delivery tool if available; otherwise give the user the path. Read the exported `feedback.json` when they're done.
+Fill [`assets/eval-review.html`](assets/eval-review.html) — substitute `__ARTIFACT_NAME__` and `__EVAL_DATA__` (a JSON array of `{id, name, prompt, with_artifact, baseline, assertions}`) and write it as `<scratch>/eval-review.html`, never into the skill directory. Surface it with a file-delivery tool if available; otherwise give the user the path. The page exports `feedback.json`; ask for its path and read it when they're done.
 
 The model grading its own artifact's output is the weakest signal here — a human glance catches what no assertion was written to catch. Skip only if the user declines. With no user present, write the file, do not wait, and report the review as pending.
 
@@ -142,7 +144,7 @@ Before the first ship: the **reproduce check** (`references/measurement.md`).
 
 Behavioral evals answer "does it work when invoked." This answers "does it get invoked" — the more common failure, and invisible to every phase above.
 
-Run when the suite has a `triggers` block, or offer it after Phase 5. Protocol, 60/40 holdout split, and query-quality bar: `references/eval-suite.md`, loaded in Phase 0.
+Run when the suite has a `triggers` block, or offer it after Phase 5. Protocol, 60/40 holdout split, and query-quality bar: READ `references/eval-suite.md` if Phase 0 did not load it.
 
 Report recall and precision per split (train and held-out) plus the specific misses and false positives. Low recall with high precision means the description is too narrow — widen it. The reverse means it is poaching adjacent tasks — add negative triggers.
 
@@ -154,17 +156,14 @@ Trigger when the user asks to benchmark, track regression, or gate on trend.
 
 MANDATORY READ: [`references/benchmarking.md`](references/benchmarking.md) before running — trial protocol, aggregation formulas, gating thresholds, and the trial-results + `benchmark.json` schemas live there. Do NOT load it for a plain single-run eval.
 
-- **Trials** — each eval runs N times (default 3). A candidate change gates in two stages: `--stage screen` at 2, then `--stage confirm` at 3. Per eval, spawn all N trial-pairs (2N subagents) in ONE message, drain that eval's notifications capturing `<usage>` per Phase 2, then move to the next eval. Never spawn every eval's trials at once.
-- **Aggregate** — from the repo root, `node <skill-dir>/scripts/aggregate-benchmark.cjs --trials <scratch.json> --artifact <path> --state .ai-forge` returns per-eval mean/std-dev, flaky and discrimination flags, deltas vs prior, lifecycle, and a gate verdict; `--candidate`, `--mode library`: `references/benchmarking.md`. If it **cannot run** (no `node`, script missing, usage error), report the raw per-trial results with `⚠ no aggregate — validator unavailable: <reason>` and do not hand-compute a gate verdict; a gate verdict is a claim about statistical significance and must not be estimated. A verdict of FAIL always blocks.
-- **Persist** — `--state` writes `.ai-forge/benchmarks/<artifact-name>.json` and appends `.ai-forge/history/<artifact-name>.json`; commit both.
-- **Report** — Phase 5 table with mean±std-dev columns plus `mechanism` and the gate verdict. On gate fail, verdict is "regressed — not ready". On `lifecycle.retire_recommended`, ask the user.
+Its **Run order** section gives the four steps: trials (default 3 per arm; a candidate change gates at `--stage screen` then `--stage confirm`), aggregate with `scripts/aggregate-benchmark.cjs`, persist under `.ai-forge/`, report. If the script cannot run, report raw per-trial results with `⚠ no aggregate` and no gate verdict. A verdict of FAIL always blocks.
 
 ---
 
 ## NEVER
 
-- **NEVER spawn a trial's with_artifact and baseline runs sequentially**
-  **Instead:** Both arms of each trial in the same message. In benchmark mode, all N trial-pairs for one eval go in one message; different evals may batch sequentially.
+- **NEVER spawn a trial's arms sequentially**
+  **Instead:** All arms of each trial in the same message. In benchmark mode, all N trials for one eval go in one message; different evals may batch sequentially.
   **Why:** Arms run apart see different load; every eval at once floods notifications and makes `<usage>` capture unreliable.
 
 - **NEVER report a single trial as a benchmark**

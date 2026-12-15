@@ -4,6 +4,7 @@ Statistical extension of the five-phase eval. Loaded only in **Benchmark mode** 
 
 ## Contents
 
+- [Run order](#run-order)
 - [Trial protocol](#trial-protocol)
 - [Aggregation](#aggregation)
 - [Flaky detection](#flaky-detection)
@@ -13,12 +14,19 @@ Statistical extension of the five-phase eval. Loaded only in **Benchmark mode** 
 - [benchmark.json schema (script writes)](#benchmarkjson-schema-script-writes)
 - [Running the aggregate script](#running-the-aggregate-script)
 
+## Run order
+
+- **Trials** — each eval runs N times (default 3). A candidate change gates in two stages: `--stage screen` at 2, then `--stage confirm` at 3. Per eval, spawn all N trials of every arm in ONE message, drain that eval's notifications capturing `<usage>` per Phase 2, then move to the next eval. Never spawn every eval's trials at once.
+- **Aggregate** — from the repo root, `node <skill-dir>/scripts/aggregate-benchmark.cjs --trials <scratch.json> --artifact <path> --state .ai-forge` returns per-eval mean/std-dev, flaky and discrimination flags, deltas vs prior, lifecycle, and a gate verdict; `--candidate`: `measurement.md`, Two-stage gate; `--mode library`: `measurement.md`, Library mode. If it **cannot run** (no `node`, script missing, usage error), report the raw per-trial results with `⚠ no aggregate — validator unavailable: <reason>` and do not hand-compute a gate verdict; a gate verdict is a claim about statistical significance and must not be estimated. A verdict of FAIL always blocks.
+- **Persist** — `--state` writes `.ai-forge/benchmarks/<artifact-name>.json` and appends `.ai-forge/history/<artifact-name>.json`; commit both.
+- **Report** — Phase 5 table with mean±std-dev columns plus `mechanism` and the gate verdict. On gate fail, verdict is "regressed — not ready". On `lifecycle.retire_recommended`, ask the user.
+
 ## Trial protocol
 
 - Run each eval **N times** (default 3). More trials → tighter variance estimate; 3 is the floor for a meaningful std-dev.
-- Per eval, spawn all N trial-pairs (2N subagents — N with-artifact, N baseline) in **one** message. Drain that eval's notifications, capturing each `<usage>` block on arrival (Phase 2), then move to the next eval.
-- Do **not** spawn every eval's trials at once: a 3-eval × 3-trial suite is 18 subagents, and interleaved notifications make per-arrival `<usage>` capture unreliable. Bounded batching (2N per eval) keeps it tractable.
-- Identical prompt across every trial and both arms — only the artifact instruction differs (see the eval NEVER rules).
+- Per eval, spawn all N trials of every arm (2N subagents — N with-artifact, N baseline — or 3N with a natural arm) in **one** message. Drain that eval's notifications, capturing each `<usage>` block on arrival (Phase 2), then move to the next eval.
+- Do **not** spawn every eval's trials at once: a 3-eval × 3-trial suite is 18 subagents (27 with a natural arm), and interleaved notifications make per-arrival `<usage>` capture unreliable. Bounded batching (2N or 3N per eval) keeps it tractable.
+- Identical prompt across every trial and every arm — only the artifact instruction differs (see the eval NEVER rules).
 
 ## Aggregation
 
