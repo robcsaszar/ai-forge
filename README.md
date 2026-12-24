@@ -62,6 +62,8 @@ cp -r skills/ai-forge-judge /path/to/project/.claude/skills/
 
 The skills never store state inside a skill. Baselines, benchmarks, run history, candidate runs, protected-line records, run traces, provenance, the retired list, and the optional usage log live in a `.ai-forge/` directory at the repo root. To adopt the pack in a repo that already has skills, run `node skills/ai-forge-audit/scripts/scan-repo.cjs --init`: it reads the skills, writes a baseline, and prints where to start. Exclude `.ai-forge/` from code formatters, and git-ignore `.ai-forge/usage/`.
 
+The rest of my skills and agents are listed at [nhg.design/skills](https://nhg.design/skills).
+
 ## License
 
 [MIT](LICENSE) © Rob Csaszar
